@@ -25,7 +25,7 @@ export function Cta() {
           </p>
         </Reveal>
         <Reveal step="third">
-          <Button variant="ghost" arrow className="h-11 px-4 md:h-[50px] md:w-[182px]">Start Playing</Button>
+          <Button variant="ghost" arrow href="/dashboard" className="h-11 px-4 md:h-[50px] md:w-[182px]">Start Playing</Button>
         </Reveal>
       </div>
     </section>

@@ -15,6 +15,7 @@ const glass =
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const pathname = usePathname();
+  const backToGames = pathname.startsWith("/dashboard/games/") || pathname === "/dashboard/store" || pathname === "/dashboard/library" || pathname === "/dashboard/profile" || pathname === "/dashboard/subscription" || pathname.startsWith("/dashboard/settings");
   return (
     <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-3 bg-[linear-gradient(90deg,rgba(0,0,0,0.8)_0%,rgba(14,14,14,0.8)_100%)] px-4 backdrop-blur-md md:justify-end md:px-6">
       <div className="flex items-center gap-3 md:mr-auto">
@@ -23,11 +24,11 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </button>
         {pathname !== "/dashboard" && (
           <Link
-            href={pathname.startsWith("/dashboard/games/") ? "/dashboard/games" : "/dashboard"}
+            href={backToGames ? "/dashboard/games" : "/dashboard"}
             className="group hidden items-center gap-1 text-xs font-medium text-[#D0D0D0] transition-colors hover:text-white sm:flex"
           >
             <ChevronIcon className="size-3.5 rotate-180 transition-transform duration-300 group-hover:-translate-x-1" />
-            {pathname.startsWith("/dashboard/games/") ? "Back to Games" : "Back to Home"}
+            {backToGames ? "Back to Games" : "Back to Home"}
           </Link>
         )}
       </div>
@@ -45,9 +46,13 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <BellIcon className="size-[18px]" />
           <span className="absolute top-1.5 right-2 size-2 animate-pulse rounded-full bg-brand" />
         </button>
-        <button type="button" aria-label="Settings" className={`flex size-[34px] items-center justify-center rounded-full text-[#888] transition-all duration-500 hover:rotate-90 hover:text-white ${glass}`}>
+        <Link
+          href="/dashboard/settings"
+          aria-label="Settings"
+          className={`flex size-[34px] items-center justify-center rounded-full transition-all duration-500 hover:rotate-90 hover:text-white ${glass} ${pathname.startsWith("/dashboard/settings") ? "text-brand" : "text-[#888]"}`}
+        >
           <SettingsIcon className="size-[18px]" />
-        </button>
+        </Link>
       </div>
     </header>
   );

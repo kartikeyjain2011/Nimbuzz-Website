@@ -1,10 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { gameHref } from "@/lib/gameDetail";
 import { useRef, useState, type ReactNode } from "react";
 import { type DashGame, type Genre, genres } from "@/lib/dashboard";
 import { Reveal } from "../Reveal";
 import { ChevronIcon, PlayIcon } from "./icons";
+import { useLaunch } from "./Launcher";
 
 /** Horizontal scroller with fade edge and arrow buttons. */
 export function Scroller({ children, gap = "gap-[19px]" }: { children: ReactNode; gap?: string }) {
@@ -34,7 +37,7 @@ export function Scroller({ children, gap = "gap-[19px]" }: { children: ReactNode
   );
 }
 
-export function RowHeader({ title, href = "#", children }: { title: string; href?: string; children?: ReactNode }) {
+export function RowHeader({ title, href = "/dashboard/games", children }: { title: string; href?: string; children?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <h2 className="shrink-0 text-base font-bold text-white">{title}</h2>
@@ -56,9 +59,12 @@ function Fallback({ title }: { title: string }) {
 }
 
 export function DashPoster({ title, image, small = false }: DashGame & { small?: boolean }) {
+  const launch = useLaunch();
   return (
-    <div
-      className={`group relative shrink-0 cursor-pointer overflow-hidden shadow-poster outline -outline-offset-[1.39px] outline-white/80 transition-all duration-500 ease-snap hover:-translate-y-2 hover:outline-brand ${
+    <Link
+      href={gameHref(title)}
+      draggable={false}
+      className={`group relative block shrink-0 cursor-pointer overflow-hidden shadow-poster outline -outline-offset-[1.39px] outline-white/80 transition-all duration-500 ease-snap hover:-translate-y-2 hover:outline-brand ${
         small ? "h-[145px] w-[93px] rounded-md outline-[0.77px]" : "h-[259px] w-[166px] rounded-[11px] outline-[1.39px]"
       }`}
     >
@@ -68,17 +74,26 @@ export function DashPoster({ title, image, small = false }: DashGame & { small?:
         <Fallback title={title} />
       )}
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.44)_50%,#000_100%)]" />
-      <span className="absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 scale-50 items-center justify-center rounded-full bg-brand text-white opacity-0 shadow-glow transition-all duration-300 group-hover:scale-100 group-hover:opacity-100">
+      <button
+        type="button"
+        aria-label={`Play ${title}`}
+        onClick={(e) => {
+          e.preventDefault();
+          launch(title);
+        }}
+        className="absolute top-1/2 left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 scale-50 items-center justify-center rounded-full bg-brand text-white opacity-0 shadow-glow transition-all duration-300 group-hover:scale-100 group-hover:opacity-100 hover:scale-110 focus-visible:scale-100 focus-visible:opacity-100"
+      >
         <PlayIcon className="size-4" />
-      </span>
+      </button>
       <p className={`absolute capitalize text-white leading-tight ${small ? "inset-x-1.5 bottom-2 text-[9px]" : "inset-x-2.5 bottom-3 text-[16.62px]"}`}>{title}</p>
-    </div>
+    </Link>
   );
 }
 
 type ContinueGame = { title: string; image?: string; hours: number; progress: number };
 
 export function ContinueCard({ title, image, hours, progress }: ContinueGame) {
+  const launch = useLaunch();
   return (
     <div className="group relative h-[140px] w-[280px] shrink-0 cursor-pointer overflow-hidden rounded-lg outline outline-1 -outline-offset-1 outline-white/80 transition-all duration-500 ease-snap hover:-translate-y-1 hover:outline-brand sm:w-[310px]">
       {image ? (
@@ -87,7 +102,8 @@ export function ContinueCard({ title, image, hours, progress }: ContinueGame) {
         <Fallback title={title} />
       )}
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.2)_0%,#000_100%)]" />
-      <div className="absolute bottom-3 left-[11px] flex w-[243px] flex-col gap-1.5">
+      <Link href={gameHref(title)} aria-label={`View ${title}`} draggable={false} className="absolute inset-0" />
+      <div className="pointer-events-none absolute bottom-3 left-[11px] flex w-[243px] flex-col gap-1.5">
         <p className="text-base text-white">{title}</p>
         <div className="h-1 w-[165px] overflow-hidden rounded-full bg-[#333338]">
           <div
@@ -101,7 +117,7 @@ export function ContinueCard({ title, image, hours, progress }: ContinueGame) {
           <span className="text-[#B9B9B9]">{progress}%</span>
         </p>
       </div>
-      <button type="button" aria-label={`Resume ${title}`} className="absolute right-3 bottom-3 flex size-6 items-center justify-center rounded-[4.4px] bg-brand text-white shadow-[0_0_36px_1.5px_rgba(22,163,74,0.28)] transition-transform duration-300 group-hover:scale-125">
+      <button type="button" onClick={() => launch(title)} aria-label={`Resume ${title}`} className="absolute right-3 bottom-3 flex size-6 items-center justify-center rounded-[4.4px] bg-brand text-white shadow-[0_0_36px_1.5px_rgba(22,163,74,0.28)] transition-transform duration-300 group-hover:scale-125">
         <PlayIcon className="size-3" />
       </button>
     </div>
@@ -111,7 +127,7 @@ export function ContinueCard({ title, image, hours, progress }: ContinueGame) {
 export function ContinueRow({ games }: { games: ContinueGame[] }) {
   return (
     <Reveal step="first" className="flex flex-col gap-4">
-      <RowHeader title="Continue Playing" />
+      <RowHeader title="Continue Playing" href="/dashboard/library" />
       <Scroller>
         {games.map((g) => (
           <ContinueCard key={g.title} {...g} />

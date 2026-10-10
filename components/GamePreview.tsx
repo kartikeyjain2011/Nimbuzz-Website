@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { gameHref } from "@/lib/gameDetail";
 import type { GameDetails } from "@/lib/games";
 import { Icon } from "./ui";
 
@@ -63,7 +64,7 @@ export function GamePreview({ title, details, anchor, onEnter, onLeave }: GamePr
         <div className="flex items-center justify-between gap-3">
           <p className="text-2xl font-medium text-white capitalize">{title}</p>
           <a
-            href="#pricing"
+            href={gameHref(title)}
             aria-label={`Play ${title}`}
             className="flex size-[34px] shrink-0 items-center justify-center rounded-md bg-brand shadow-glow transition-transform hover:scale-110"
           >

@@ -12,7 +12,24 @@ export const slugify = (title: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 
-export const gameHref = (title: string) => `/dashboard/games/${slugify(title)}`;
+const aliases: Record<string, string> = {
+  "tlou-part-i": "the-last-of-us-part-i",
+  "the-last-of-us-part-1": "the-last-of-us-part-i",
+  "ac-shadows": "assassins-creed-shadows",
+  "w3-wild-hunt": "the-witcher-3-wild-hunt",
+  "call-of-dusty-mw-3": "call-of-duty-mw-3",
+};
+
+/** Maps any display title (short names, typos, "Part 1" vs "Part I") onto a catalog slug. */
+export const resolveSlug = (title: string) => {
+  const slug = slugify(title);
+  if (aliases[slug]) return aliases[slug];
+  const loose = (s: string) => s.replace(/-/g, "").replace(/^the/, "");
+  return catalog.map((g) => slugify(g.title)).find((s) => s === slug || loose(s) === loose(slug)) ?? slug;
+};
+
+export const gameHref = (title: string) => `/dashboard/games/${resolveSlug(title)}`;
+export const playHref = (title: string) => `/play/${resolveSlug(title)}`;
 
 export const features = [
   { label: "Mouse/Keyboard", icon: dashIcon("basil_mouse-alt-outline") },

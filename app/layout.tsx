@@ -1,4 +1,6 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
+import { clerkAppearance } from "@/lib/clerkAppearance";
 import { IBM_Plex_Mono, Inter, Inter_Tight, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
@@ -38,7 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${spaceGrotesk.variable} ${inter.variable} ${interTight.variable} ${plexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-black font-display text-white">{children}</body>
+      <body className="min-h-full bg-black font-display text-white">
+        <ClerkProvider appearance={clerkAppearance}>{children}</ClerkProvider>
+      </body>
     </html>
   );
 }

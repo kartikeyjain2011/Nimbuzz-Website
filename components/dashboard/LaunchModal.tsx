@@ -265,6 +265,12 @@ export function LaunchModal({ open, onClose, title, poster, backdrop, playHref }
     };
   }, [phase]);
 
+  useEffect(() => {
+    if (phase.kind !== "ready") return;
+    if (playHref) router.push(playHref);
+    else onClose();
+  }, [phase.kind, playHref, router, onClose]);
+
   if (!open) return null;
 
   const close = () => {
@@ -401,16 +407,9 @@ export function LaunchModal({ open, onClose, title, poster, backdrop, playHref }
           )}
 
           {phase.kind === "ready" && (
-            <div key="ready" className="flex animate-[fade-in_400ms_ease-out_both] flex-col gap-3" aria-live="polite">
-              <Heading title="You're in" subtitle={`${title} is running on Nimbus Cloud · ${phase.server.city}. Sign in to ${phase.store} in the stream window to start playing.`} />
-              <div className="flex gap-3">
-                <button type="button" onClick={() => (playHref ? router.push(playHref) : close())} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5">
-                  Open Stream
-                </button>
-                <button type="button" onClick={cancel} className="flex h-8 flex-1 items-center justify-center rounded-md bg-white/[0.03] text-xs font-bold text-white outline outline-1 -outline-offset-1 outline-white/10 hover:outline-white/40">
-                  Change launcher
-                </button>
-              </div>
+            <div key="ready" className="flex animate-[fade-in_400ms_ease-out_both] items-center gap-3" aria-live="polite">
+              <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+              <Heading title="Joining the queue" subtitle={`Taking you to ${title} on Nimbus Cloud · ${phase.server.city}…`} />
             </div>
           )}
         </div>

@@ -94,7 +94,7 @@ function PlanCard({ plan, billing }: { plan: Plan; billing: Billing }) {
         ))}
       </ul>
 
-      <a href="#" className="relative flex h-[46px] items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow transition-shadow duration-300 hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)]">
+      <a href="/dashboard/subscription" className="relative flex h-[46px] items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow transition-shadow duration-300 hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)]">
         Select {plan.name}
       </a>
     </div>

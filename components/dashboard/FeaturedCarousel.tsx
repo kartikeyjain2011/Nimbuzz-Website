@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { dashArt, dashIcon, featured as defaultSlides, type FeaturedGame } from "@/lib/dashboard";
 import { Icon } from "../ui";
 import { MuteIcon, PlusIcon, VolumeIcon } from "./icons";
+import { useLaunch } from "./Launcher";
 
 const PlayIcon = ({ className }: { className?: string }) => <Icon name={dashIcon("at-icons_play")} className={className} />;
 const DotsIcon = ({ className }: { className?: string }) => <Icon name={dashIcon("akar-icons_more-horizontal")} className={`rotate-90 ${className ?? ""}`} />;
@@ -13,6 +14,7 @@ const SLIDE_MS = 8000;
 
 export function FeaturedCarousel({ slides = defaultSlides }: { slides?: FeaturedGame[] }) {
   const featured = slides;
+  const launch = useLaunch();
   const [index, setIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
@@ -85,7 +87,7 @@ export function FeaturedCarousel({ slides = defaultSlides }: { slides?: Featured
           </div>
         </div>
         <div className="flex animate-[fade-in_700ms_cubic-bezier(0.16,1,0.3,1)_150ms_both] items-center gap-2.5">
-          <button type="button" className="flex h-8 w-[120px] items-center justify-center gap-1 rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)]">
+          <button type="button" onClick={() => launch(game.title)} className="flex h-8 w-[120px] items-center justify-center gap-1 rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)]">
             <PlayIcon className="size-4" /> Play Now
           </button>
           <button

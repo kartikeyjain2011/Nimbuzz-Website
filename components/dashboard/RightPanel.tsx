@@ -1,14 +1,45 @@
-import Image from "next/image";
-import { dashArt, dashIcon, groups, player, recentlyPlayed } from "@/lib/dashboard";
-import { Icon } from "../ui";
-import { UsersIcon } from "./icons";
+"use client";
 
-export function RightPanel() {
+import Image from "next/image";
+import { dashIcon, player, recentlyPlayed } from "@/lib/dashboard";
+import { Icon } from "../ui";
+import { ChevronIcon, CollapseIcon } from "./icons";
+import { useLaunch } from "./Launcher";
+
+export function RightPanel({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const launch = useLaunch();
   const xpPct = Math.round((player.xp / player.xpGoal) * 100);
 
   return (
-    <aside className="no-scrollbar sticky top-0 hidden h-svh w-[242px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-[#201B1B] bg-[linear-gradient(90deg,#000_0%,#0E0E0E_100%)] pb-6 xl:flex">
+    <>
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label="Open side panel"
+      aria-expanded={open}
+      className={`fixed top-[74px] right-0 z-30 hidden h-10 w-7 items-center justify-center rounded-l-lg bg-[#0E0E0E]/90 text-[#888] outline outline-1 -outline-offset-1 outline-[#201B1B] backdrop-blur transition-all duration-500 ease-snap hover:w-9 hover:text-brand xl:flex ${
+        open ? "pointer-events-none translate-x-full opacity-0" : "translate-x-0 opacity-100 delay-300"
+      }`}
+    >
+      <ChevronIcon className="size-4 rotate-180" />
+    </button>
+    <aside
+      aria-hidden={!open}
+      inert={!open}
+      className={`sticky top-0 hidden h-svh shrink-0 overflow-hidden border-l border-[#201B1B] transition-[width,opacity] duration-500 ease-snap xl:block ${open ? "w-[242px] opacity-100" : "w-0 border-l-0 opacity-0"}`}
+    >
+    <div className="no-scrollbar relative flex h-full w-[242px] flex-col gap-4 overflow-y-auto bg-[linear-gradient(90deg,#000_0%,#0E0E0E_100%)] pb-6">
       <span aria-hidden className="pointer-events-none absolute -top-28 left-[121px] h-[182px] w-[472px] rounded-full bg-[rgba(1,218,127,0.53)] blur-[100px]" />
+
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label="Close side panel"
+        title="Close panel"
+        className="absolute top-2 right-2 z-10 flex size-7 items-center justify-center rounded-md text-[#888] transition-colors hover:bg-white/5 hover:text-white"
+      >
+        <CollapseIcon className="size-[18px] -scale-x-100" />
+      </button>
 
       <div className="relative flex h-20 shrink-0 items-center gap-1.5 border-b-[0.5px] border-[#B9B9B9] px-5">
         <span className="flex size-[45px] shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-[0_0_9.6px_rgba(22,163,74,0.28)]">
@@ -50,46 +81,16 @@ export function RightPanel() {
                     <p className="text-[10px] leading-5 text-[#888]">Last Played {game.lastPlayed}</p>
                   </div>
                 </div>
-                <button type="button" aria-label={`Resume ${game.title}`} className="flex size-6 shrink-0 items-center justify-center rounded-[4.4px] bg-brand text-white shadow-[0_0_36px_1.5px_rgba(22,163,74,0.28)] transition-transform group-hover:scale-110">
+                <button type="button" onClick={() => launch(game.title)} aria-label={`Resume ${game.title}`} className="flex size-6 shrink-0 items-center justify-center rounded-[4.4px] bg-brand text-white shadow-[0_0_36px_1.5px_rgba(22,163,74,0.28)] transition-transform group-hover:scale-110">
                   <Icon name={dashIcon("at-icons_play")} className="size-3" />
                 </button>
               </li>
             ))}
           </ul>
         </section>
-
-        <div className="relative overflow-hidden rounded-3xl bg-[rgba(0,12,29,0.8)] px-6 pt-8 pb-6 outline-2 -outline-offset-2 outline-white/40">
-          <span aria-hidden className="absolute -top-24 -right-36 size-52 animate-[glow-drift_8s_ease-in-out_infinite] rounded-full bg-[linear-gradient(135deg,rgba(22,163,74,0.8)_25%,rgba(17,78,53,0.8)_93%)] blur-[44px]" />
-          <div className="relative flex flex-col gap-2">
-            <span className="relative flex size-[42px] items-center justify-center overflow-hidden rounded-md bg-black/5 text-white outline outline-1 -outline-offset-1 outline-white/80">
-              <UsersIcon className="size-6" />
-            </span>
-            <p className="mt-2 text-base leading-5 font-medium text-white">Invite friends to play</p>
-            <p className="text-[10px] text-[#888]">Team up, challenge friends, and play together.</p>
-            <button type="button" className="mt-1 flex h-8 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5">
-              Add Friends →
-            </button>
-          </div>
-        </div>
-
-        <section className="flex flex-col gap-4">
-          <p className="px-2 text-xs text-[#E9E8EB]">Groups</p>
-          {groups.map((group) => (
-            <button key={group.name} type="button" className="group relative flex items-center gap-2 rounded-md p-1 text-left transition-colors hover:bg-white/5">
-              <span className="flex size-[42px] items-center justify-center rounded-[10px] bg-[#063241] p-0.5 transition-transform group-hover:scale-105">
-                <span className="relative size-[28px] overflow-hidden rounded-md">
-                  <Image src={dashArt.groupAvatar} alt="" fill sizes="28px" className="object-cover" />
-                </span>
-              </span>
-              <span className="flex flex-col">
-                <span className="text-base text-white">{group.name}</span>
-                <span className="text-[10px] leading-5 text-[#888]">{group.members}</span>
-              </span>
-              {group.unread && <span className="absolute top-0.5 left-[38px] size-2.5 animate-pulse rounded-full border border-white bg-[#EA3232]" />}
-            </button>
-          ))}
-        </section>
       </div>
+    </div>
     </aside>
+    </>
   );
 }

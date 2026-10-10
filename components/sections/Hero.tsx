@@ -87,7 +87,7 @@ export function Hero() {
               </p>
             </Reveal>
             <Reveal step="third" className="grid grid-cols-2 gap-3 sm:flex sm:gap-[15px]">
-              <Button arrow className="font-medium sm:w-[182px]" href="#pricing">Join Today</Button>
+              <Button arrow className="font-medium sm:w-[182px]" href="/sign-up">Join Today</Button>
               <Button variant="ghost" arrow className="sm:w-[182px]" href="#discover">Explore games</Button>
             </Reveal>
           </div>

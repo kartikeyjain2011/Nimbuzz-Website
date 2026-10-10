@@ -1,5 +1,7 @@
 "use client";
 
+import { Show, UserButton } from "@clerk/nextjs";
+import Link from "next/link";
 import { useState } from "react";
 import { NimbusMark } from "../ui";
 
@@ -10,6 +12,9 @@ const links = [
   { label: "Pricing", href: "#pricing" },
   { label: "FAQs", href: "#faq" },
 ];
+
+const primaryBtn =
+  "inline-flex h-[42px] w-[156px] items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow transition-all duration-300 ease-snap hover:-translate-y-0.5";
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
@@ -33,25 +38,35 @@ export function Navbar() {
         </ul>
 
         <div className="hidden items-center gap-5 md:flex">
-          <a href="/dashboard" className="text-base text-ink transition-colors hover:text-brand">Sign in</a>
-          <a href="#pricing" className="inline-flex h-[42px] w-[156px] items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow transition-all duration-300 ease-snap hover:-translate-y-0.5">
+          <Show when="signed-out">
+            <Link href="/sign-in" className="text-base text-ink transition-colors hover:text-brand">
+              Sign in
+            </Link>
+          </Show>
+          <Show when="signed-in">
+            <UserButton />
+          </Show>
+          <Link href="/dashboard" className={primaryBtn}>
             Start Streaming
-          </a>
+          </Link>
         </div>
 
         <div className="flex items-center gap-4 lg:hidden">
-        <a href="/dashboard" className="text-sm text-ink md:hidden">Sign in</a>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex size-10 flex-col items-center justify-center gap-1.5"
-          aria-expanded={open}
-          aria-label="Toggle menu"
-        >
-          <span className={`h-0.5 w-6 bg-white transition-transform ${open ? "translate-y-2 rotate-45" : ""}`} />
-          <span className={`h-0.5 w-6 bg-white transition-opacity ${open ? "opacity-0" : ""}`} />
-          <span className={`h-0.5 w-6 bg-white transition-transform ${open ? "-translate-y-2 -rotate-45" : ""}`} />
-        </button>
+          <span className="md:hidden">
+            <Show when="signed-out">
+              <Link href="/sign-in" className="text-sm text-ink">
+                Sign in
+              </Link>
+            </Show>
+            <Show when="signed-in">
+              <UserButton />
+            </Show>
+          </span>
+          <button type="button" onClick={() => setOpen((v) => !v)} className="flex size-10 flex-col items-center justify-center gap-1.5" aria-expanded={open} aria-label="Toggle menu">
+            <span className={`h-0.5 w-6 bg-white transition-transform ${open ? "translate-y-2 rotate-45" : ""}`} />
+            <span className={`h-0.5 w-6 bg-white transition-opacity ${open ? "opacity-0" : ""}`} />
+            <span className={`h-0.5 w-6 bg-white transition-transform ${open ? "-translate-y-2 -rotate-45" : ""}`} />
+          </button>
         </div>
       </nav>
 
@@ -59,11 +74,15 @@ export function Navbar() {
         <ul className="flex flex-col gap-4 p-6">
           {links.map((link) => (
             <li key={link.href}>
-              <a href={link.href} onClick={() => setOpen(false)} className="text-base font-medium text-white">{link.label}</a>
+              <a href={link.href} onClick={() => setOpen(false)} className="text-base font-medium text-white">
+                {link.label}
+              </a>
             </li>
           ))}
           <li className="pt-2 md:hidden">
-            <a href="#pricing" onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">Start Streaming</a>
+            <Link href="/dashboard" onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
+              Start Streaming
+            </Link>
           </li>
         </ul>
       </div>

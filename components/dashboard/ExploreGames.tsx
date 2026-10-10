@@ -8,11 +8,13 @@ import { type CatalogGame, type Genre, dashArt, dashIcon, genres } from "@/lib/d
 import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
 import { PlusIcon } from "./icons";
+import { useLaunch } from "./Launcher";
 
 const PAGE_SIZE = 8;
 
 function GameTile({ game, index }: { game: CatalogGame; index: number }) {
   const [saved, setSaved] = useState(false);
+  const launch = useLaunch();
 
   return (
     <div
@@ -45,7 +47,7 @@ function GameTile({ game, index }: { game: CatalogGame; index: number }) {
           </button>
           <button
             type="button"
-            aria-label={`Play ${game.title}`}
+            onClick={() => launch(game.title)}
             className="flex size-6 shrink-0 items-center justify-center rounded-[4.4px] bg-brand text-white shadow-[0_0_36px_1.5px_rgba(22,163,74,0.28)] transition-transform duration-300 group-hover:scale-110"
           >
             <Icon name={dashIcon("at-icons_play")} className="size-3" />

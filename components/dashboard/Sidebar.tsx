@@ -1,12 +1,13 @@
 "use client";
 
+import { SignOutButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import type { ComponentType } from "react";
 import { dashArt, dashIcon, player } from "@/lib/dashboard";
 import { Icon, NimbusMark } from "../ui";
-import { ChevronIcon, CloseIcon, CollapseIcon, HelpIcon, NewIcon } from "./icons";
+import { CloseIcon, CollapseIcon, HelpIcon, NewIcon } from "./icons";
 
 type IconComponent = ComponentType<{ className?: string }>;
 
@@ -32,8 +33,8 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { label: "Home", href: "/dashboard", icon: HomeIcon },
       { label: "Games", href: "/dashboard/games", icon: GamesIcon },
-      { label: "Library", href: "/dashboard#continue", icon: LibraryIcon },
-      { label: "Store", href: "/#pricing", icon: StoreIcon },
+      { label: "Library", href: "/dashboard/library", icon: LibraryIcon },
+      { label: "Store", href: "/dashboard/store", icon: StoreIcon },
     ],
   },
   {
@@ -47,7 +48,7 @@ const sections: { title: string; items: NavItem[] }[] = [
   {
     title: "Account",
     items: [
-      { label: "Settings", href: "#", icon: SettingsIcon },
+      { label: "Settings", href: "/dashboard/settings", icon: SettingsIcon },
       { label: "Help & Support", href: "/#faq", icon: HelpIcon },
     ],
   },
@@ -62,7 +63,10 @@ type SidebarProps = {
 
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
-  const isActive = (href: string) => href === pathname;
+  const { user } = useUser();
+  const name = user?.fullName || user?.username || player.name;
+  const email = user?.primaryEmailAddress?.emailAddress ?? player.email;
+  const isActive = (href: string) => href === pathname || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
 
   return (
     <>
@@ -125,25 +129,33 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
               <Image src={dashArt.controller} alt="" width={60} height={57} className="h-[57px] w-[60px] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-transform duration-500 hover:-rotate-6 hover:scale-110" />
               <p className="text-base leading-5 font-bold text-white">Upgrade to Pro</p>
               <p className="text-[10px] text-white">More gaming hours. Higher quality. Priority access.</p>
-              <Link href="/#pricing" className="mt-1 flex h-8 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5">
+              <Link href="/dashboard/subscription" className="mt-1 flex h-8 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5">
                 Upgrade →
               </Link>
             </div>
           </div>
 
-          <button type="button" className="flex items-center gap-2.5 rounded-md bg-[#1E1E1E] p-1.5 text-left transition-colors hover:bg-[#262626]">
-            <span className="relative size-[41px] shrink-0 overflow-hidden rounded-[5px]">
-              <Image src={dashArt.avatar} alt={player.name} fill sizes="41px" className="object-cover object-top" />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="flex items-center gap-1.5 text-base text-white">
-                {player.name}
-                <span className="size-3 rounded-full bg-[#35B9E9]" title="Verified" />
+          <div className="flex items-center gap-1 rounded-md bg-[#1E1E1E] p-1.5">
+            <Link href="/dashboard/profile" onClick={onCloseMobile} className="flex min-w-0 flex-1 items-center gap-2.5 rounded text-left transition-colors hover:bg-[#262626]">
+              <span className="relative size-[41px] shrink-0 overflow-hidden rounded-[5px]">
+                <Image src={user?.imageUrl ?? dashArt.avatar} alt={name} fill sizes="41px" className="object-cover object-top" />
               </span>
-              <span className="truncate text-xs leading-5 font-medium text-white">{player.email}</span>
-            </span>
-            <ChevronIcon className="size-[18px] rotate-90 text-white" />
-          </button>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-1.5 text-base text-white">
+                  <span className="truncate">{name}</span>
+                  <span className="size-3 shrink-0 rounded-full bg-[#35B9E9]" title="Verified" />
+                </span>
+                <span className="truncate text-xs leading-5 font-medium text-white">{email}</span>
+              </span>
+            </Link>
+            <SignOutButton redirectUrl="/">
+              <button type="button" aria-label="Sign out" title="Sign out" className="flex size-8 shrink-0 items-center justify-center rounded text-[#888] transition-colors hover:bg-[#ED0C0C]/15 hover:text-[#ED0C0C]">
+                <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />
+                </svg>
+              </button>
+            </SignOutButton>
+          </div>
         </div>
       </aside>
     </>
