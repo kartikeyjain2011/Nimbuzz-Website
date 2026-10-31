@@ -141,18 +141,18 @@ export const storeUpcoming: StoreGame[] = [
 ];
 
 export const storeCollections = [
-  { title: "New Releases", subtitle: "Play The Latest Games", image: gameDetails.firstLight.backdrop },
-  { title: "Top Rated", subtitle: "Community Favorite", image: gameDetails.godOfWar.backdrop },
-  { title: "Coming Soon", subtitle: "Games to look Forward", image: gameDetails.residentEvil.backdrop },
+  { title: "New Releases", subtitle: "Play The Latest Games", game: "007 First Light", image: gameDetails.firstLight.backdrop },
+  { title: "Top Rated", subtitle: "Community Favorite", game: "God of War Ragnarök", image: gameDetails.godOfWar.backdrop },
+  { title: "Coming Soon", subtitle: "Games to look Forward", game: "Resident Evil Requiem", image: gameDetails.residentEvil.backdrop },
 ];
 
 export const storeGenres = [
-  { name: "Action", image: gameDetails.acShadows.backdrop },
-  { name: "Adventure", image: gameDetails.deathStranding.backdrop },
-  { name: "Racing", image: di("26c1b285ef3d030237490d7392cab79108401ca0") },
-  { name: "RPG", image: gameDetails.odyssey.backdrop },
-  { name: "Sports", image: gameDetails.eaFc.backdrop },
-  { name: "Horror", image: gameDetails.residentEvil.backdrop },
+  { name: "Action", game: "Assassins Creed Shadows", image: gameDetails.acShadows.backdrop },
+  { name: "Adventure", game: "Death Stranding 2", image: gameDetails.deathStranding.backdrop },
+  { name: "Racing", game: "Forza Horizon 6", image: di("26c1b285ef3d030237490d7392cab79108401ca0") },
+  { name: "RPG", game: "Assassin's Creed Odyssey", image: gameDetails.odyssey.backdrop },
+  { name: "Sports", game: "EA Sports FC 27", image: gameDetails.eaFc.backdrop },
+  { name: "Horror", game: "Resident Evil Requiem", image: gameDetails.residentEvil.backdrop },
 ];
 
 export const profile = {

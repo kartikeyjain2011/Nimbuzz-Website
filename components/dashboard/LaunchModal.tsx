@@ -267,9 +267,10 @@ export function LaunchModal({ open, onClose, title, poster, backdrop, playHref }
 
   useEffect(() => {
     if (phase.kind !== "ready") return;
-    if (playHref) router.push(playHref);
-    else onClose();
-  }, [phase.kind, playHref, router, onClose]);
+    if (!playHref) return onClose();
+    const q = new URLSearchParams({ region: phase.server.city.toLowerCase(), launcher: phase.store });
+    router.push(`${playHref}${playHref.includes("?") ? "&" : "?"}${q}`);
+  }, [phase, playHref, router, onClose]);
 
   if (!open) return null;
 

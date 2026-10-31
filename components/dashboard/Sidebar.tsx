@@ -2,6 +2,8 @@
 
 import { SignOutButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
+import { planById, plans, tier } from "@/lib/plans";
+import { useSubscription } from "../useSubscription";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import type { ComponentType } from "react";
@@ -66,6 +68,13 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const { user } = useUser();
   const name = user?.fullName || user?.username || player.name;
   const email = user?.primaryEmailAddress?.emailAddress ?? player.email;
+  const { plan } = useSubscription();
+  const next = plan ? plans[tier(plan) + 1] : planById("pro");
+  const upsell = !plan
+    ? { title: "Upgrade to Pro", text: "More gaming hours. Higher quality. Priority access.", cta: "Upgrade →" }
+    : next
+      ? { title: `Upgrade to ${next.name}`, text: `You're on ${planById(plan).name}. ${next.features[0]} and more with ${next.name}.`, cta: "Upgrade →" }
+      : { title: `You're on ${planById(plan).name}`, text: "Top-tier streaming unlocked. Enjoy every game at max quality.", cta: "Manage plan →" };
   const isActive = (href: string) => href === pathname || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
 
   return (
@@ -127,10 +136,10 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             <span aria-hidden className="absolute -top-24 -right-36 size-52 animate-[glow-drift_8s_ease-in-out_infinite] rounded-full bg-[linear-gradient(135deg,rgba(22,163,74,0.8)_25%,rgba(17,78,53,0.8)_93%)] blur-[44px]" />
             <div className="relative flex flex-col gap-2">
               <Image src={dashArt.controller} alt="" width={60} height={57} className="h-[57px] w-[60px] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-transform duration-500 hover:-rotate-6 hover:scale-110" />
-              <p className="text-base leading-5 font-bold text-white">Upgrade to Pro</p>
-              <p className="text-[10px] text-white">More gaming hours. Higher quality. Priority access.</p>
+              <p className="text-base leading-5 font-bold text-white">{upsell.title}</p>
+              <p className="text-[10px] text-white">{upsell.text}</p>
               <Link href="/dashboard/subscription" className="mt-1 flex h-8 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5">
-                Upgrade →
+                {upsell.cta}
               </Link>
             </div>
           </div>

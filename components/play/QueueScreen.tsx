@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "../ui";
+import { useLiveQueue } from "./useLiveQueue";
 
 const STEP_MS = 3500;
 const SECONDS_PER_PLACE = 22;
@@ -13,6 +14,9 @@ const icon = (file: string) => `/dashboard-icons/${file}`;
 
 type QueueScreenProps = {
   title: string;
+  slug: string;
+  region?: string;
+  launcher?: string;
   logo?: string;
   backdrop: string;
   backHref: string;
@@ -41,20 +45,64 @@ function StatRow({ iconFile, label, value }: { iconFile: string; label: string; 
   );
 }
 
-export function QueueScreen({ title, logo, backdrop, backHref, streamHref, startPosition = 8 }: QueueScreenProps) {
+export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, backdrop, backHref, streamHref, startPosition = 8 }: QueueScreenProps) {
   const router = useRouter();
-  const [position, setPosition] = useState(startPosition);
+  const live = useLiveQueue({ slug, region, launcher, streamHref });
+  const [demoPosition, setDemoPosition] = useState(startPosition);
   const [notify, setNotify] = useState(false);
   const [staying, setStaying] = useState(false);
+  const [firstPosition, setFirstPosition] = useState<number | null>(null);
 
   useEffect(() => {
-    if (position <= 0) return;
-    const id = setTimeout(() => setPosition((p) => p - 1), STEP_MS);
+    if (live.enabled || demoPosition <= 0) return;
+    const id = setTimeout(() => setDemoPosition((p) => p - 1), STEP_MS);
     return () => clearTimeout(id);
-  }, [position]);
+  }, [demoPosition, live.enabled]);
 
-  const ready = position <= 0;
-  const progress = Math.round(((startPosition - position) / startPosition) * 100);
+  const position = live.enabled ? (live.entry?.position ?? startPosition) : demoPosition;
+  if (live.enabled && live.entry && firstPosition === null) setFirstPosition(Math.max(1, live.entry.position));
+  const ready = live.enabled ? live.entry?.status === "ready" : position <= 0;
+  const base = live.enabled ? (firstPosition ?? 1) : startPosition;
+  const progress = ready ? 100 : Math.round(((base - position) / base) * 100);
+  const waitLabel = live.enabled && live.entry ? `~ ${live.entry.etaMinutes} min` : formatWait(position);
+
+  useEffect(() => {
+    if (!ready || !notify || typeof Notification === "undefined") return;
+    if (Notification.permission === "granted") new Notification("Nimbus", { body: `Your machine for ${title} is ready` });
+  }, [ready, notify, title]);
+
+  const toggleNotify = () => {
+    if (!notify && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+    setNotify((n) => !n);
+  };
+
+  const cancel = async () => {
+    await live.leave();
+    router.push(backHref);
+  };
+
+  if (live.error) {
+    const needsPlan = live.error.code === "NO_PLAN" || live.error.code === "UPGRADE_REQUIRED";
+    return (
+      <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-black p-4">
+        <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover opacity-50" />
+        <section className="relative w-full max-w-[381px] rounded-md bg-white/[0.03] p-6 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-xl">
+          <h1 className="text-xl text-white">{needsPlan ? "A plan is needed to play" : "Couldn't join the queue"}</h1>
+          <p className="mt-2 text-sm text-[#D0D0D0]">{live.error.message}</p>
+          <div className="mt-4 flex gap-2">
+            {needsPlan && (
+              <Link href={`/dashboard/subscription?plan=${live.error.requiredPlan ?? "basic"}&game=${encodeURIComponent(title)}`} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+                See plans
+              </Link>
+            )}
+            <Link href={backHref} className="flex h-8 flex-1 items-center justify-center rounded-md text-xs font-bold text-white outline outline-1 -outline-offset-1 outline-white/20">
+              Back to game
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-black p-4">
@@ -88,7 +136,7 @@ export function QueueScreen({ title, logo, backdrop, backHref, streamHref, start
               <h1 className="text-xl leading-5 text-white">{ready ? "Your machine is ready" : "You’re in the queue"}</h1>
               <button
                 type="button"
-                onClick={() => setNotify((n) => !n)}
+                onClick={toggleNotify}
                 aria-pressed={notify}
                 aria-label={notify ? "Turn off ready notification" : "Notify me when ready"}
                 title={notify ? "We'll notify you" : "Notify me when ready"}
@@ -110,7 +158,7 @@ export function QueueScreen({ title, logo, backdrop, backHref, streamHref, start
 
           <div className="flex flex-col gap-1.5">
             <StatRow iconFile="trophy.png" label="Position" value={ready ? "You're up!" : `#${String(position).padStart(2, "0")}`} />
-            <StatRow iconFile="time.png" label="Estimated wait" value={ready ? "Now" : formatWait(position)} />
+            <StatRow iconFile="time.png" label="Estimated wait" value={ready ? "Now" : waitLabel} />
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#333338]" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Queue progress">
               <div className="h-full rounded-full bg-[linear-gradient(90deg,#16A34A_0%,#4ADE80_100%)] transition-[width] duration-700 ease-snap" style={{ width: `${progress}%` }} />
             </div>
@@ -119,10 +167,11 @@ export function QueueScreen({ title, logo, backdrop, backHref, streamHref, start
           {ready ? (
             <button
               type="button"
-              onClick={() => router.push(streamHref)}
+              onClick={() => (live.enabled ? void live.start() : router.push(streamHref))}
+              disabled={live.starting}
               className="flex h-8 animate-[preview-in_400ms_cubic-bezier(0.16,1,0.3,1)_both] items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)]"
             >
-              Start playing
+              {live.starting ? "Starting your session…" : "Start playing"}
             </button>
           ) : (
             <button
@@ -137,7 +186,7 @@ export function QueueScreen({ title, logo, backdrop, backHref, streamHref, start
           )}
           <button
             type="button"
-            onClick={() => router.push(backHref)}
+            onClick={cancel}
             className="flex h-8 items-center justify-center rounded-md bg-[#ED0C0C] text-xs font-bold text-white shadow-[0_0_50px_2px_rgba(237,12,12,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_60px_6px_rgba(237,12,12,0.45)]"
           >
             {ready ? "Not now" : "Cancel"}

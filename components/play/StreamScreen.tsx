@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Icon } from "../ui";
+import { useRigStream, type RigStatus } from "./useRigStream";
 import { StreamSettings, defaultStreamSettings, resolutionOptions, type StreamSettingsValue } from "./StreamSettings";
 
 const icon = (file: string) => `/dashboard-icons/${file}`;
@@ -16,6 +18,8 @@ type StreamScreenProps = {
   /** Shown until a WebRTC MediaStream is attached to the video element. */
   fallbackFrame: string;
   exitHref: string;
+  /** Nimbus API session id (from the queue). Without it the screen runs in demo mode. */
+  sessionId?: string;
   region?: string;
   gpu?: string;
 };
@@ -67,8 +71,25 @@ function StatGroup({ title, rows }: { title: string; rows: { label: string; valu
 
 const panel = "overflow-hidden rounded-md bg-[rgba(0,12,29,0.8)] outline-2 -outline-offset-2 outline-white/40 backdrop-blur-md";
 
-export function StreamScreen({ title, logo, fallbackFrame, exitHref, region = "Mumbai", gpu = "RTX 4090" }: StreamScreenProps) {
+const statusCopy: Record<RigStatus, { title: string; body: string } | null> = {
+  demo: null,
+  streaming: null,
+  booting: { title: "Booting your rig", body: "Starting a GPU machine on Nimbus Cloud. This usually takes under a minute." },
+  connecting: { title: "Connecting to your rig", body: "Your machine is up. Negotiating the video stream…" },
+  "no-video": { title: "Rig is running — waiting for video", body: "The machine is up but its streaming agent hasn't sent video yet." },
+  failed: { title: "Couldn't start the stream", body: "Something went wrong starting your machine." },
+  ended: { title: "Session ended", body: "Your rig has been shut down." },
+};
+
+export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, region = "Mumbai", gpu = "RTX 4090" }: StreamScreenProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const router = useRouter();
+  const rig = useRigStream(sessionId, videoRef);
+  const card = statusCopy[rig.status];
+  const leave = useCallback(async () => {
+    await rig.end();
+    router.push(exitHref);
+  }, [rig, router, exitHref]);
   const [settings, setSettings] = useState<StreamSettingsValue>(defaultStreamSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const activeRegion = settings.server === "auto" ? region : settings.server;
@@ -141,13 +162,57 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, region = "M
   return (
     <div id="stream-root" className="relative h-svh w-full overflow-hidden bg-black text-white select-none">
       <Image src={fallbackFrame} alt="" fill priority sizes="100vw" className="object-cover" />
-      <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 size-full object-cover" aria-label={`${title} game stream`} />
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted={!rig.live}
+        tabIndex={0}
+        onKeyDown={(e) => rig.status === "streaming" && rig.sendInput({ kind: "key", action: "down", code: e.code })}
+        onKeyUp={(e) => rig.status === "streaming" && rig.sendInput({ kind: "key", action: "up", code: e.code })}
+        onMouseDown={(e) => rig.status === "streaming" && rig.sendInput({ kind: "mouse", action: "down", button: e.button })}
+        onMouseUp={(e) => rig.status === "streaming" && rig.sendInput({ kind: "mouse", action: "up", button: e.button })}
+        onMouseMove={(e) => {
+          if (rig.status !== "streaming") return;
+          const r = e.currentTarget.getBoundingClientRect();
+          rig.sendInput({ kind: "mouse", action: "move", x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, dx: e.movementX, dy: e.movementY });
+        }}
+        onWheel={(e) => rig.status === "streaming" && rig.sendInput({ kind: "wheel", dx: e.deltaX, dy: e.deltaY })}
+        onContextMenu={(e) => rig.live && e.preventDefault()}
+        className={`absolute inset-0 size-full object-cover outline-none transition-opacity duration-700 ${rig.status === "streaming" || !rig.live ? "opacity-100" : "opacity-0"}`}
+        aria-label={`${title} game stream`}
+      />
+      {card && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-[380px] animate-[preview-in_400ms_cubic-bezier(0.16,1,0.3,1)_both] rounded-md bg-white/[0.04] p-6 text-center outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-xl">
+            {(rig.status === "booting" || rig.status === "connecting") && (
+              <span className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+            )}
+            <h2 className="text-lg text-white">{card.title}</h2>
+            <p className="mt-1.5 text-sm text-[#D0D0D0]">{card.body}</p>
+            {rig.detail && <p className="mt-2 font-mono text-[11px] break-all text-[#888]">{rig.detail}</p>}
+            {rig.session?.vmName && <p className="mt-1 text-[11px] text-[#888]">Rig: {rig.session.vmName} · {rig.session.region.name}</p>}
+            <button type="button" onClick={leave} className="mt-4 h-8 w-full rounded-md bg-[#ED0C0C] text-xs font-bold text-white">
+              {rig.status === "ended" ? "Back to game" : "Leave & shut down rig"}
+            </button>
+          </div>
+        </div>
+      )}
       <div className={`pointer-events-none absolute inset-0 bg-black/35 transition-opacity duration-500 ${overlay ? "opacity-100" : "opacity-0"}`} />
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-white transition-opacity duration-300 ${flash ? "opacity-70" : "opacity-0"}`} />
 
       <div className={`transition-opacity duration-500 ${overlay ? "opacity-100" : "pointer-events-none opacity-0"}`}>
         <header className="absolute inset-x-0 top-0 flex h-[60px] items-center justify-between gap-3 bg-[linear-gradient(90deg,rgba(0,0,0,0.8)_0%,rgba(14,14,14,0.8)_100%)] px-4 backdrop-blur-sm sm:px-[21px] animate-[fade-in_500ms_ease-out_both]">
-          <Link href={exitHref} className="flex items-center gap-[7px]" title="Leave stream">
+          <Link
+            href={exitHref}
+            onClick={(e) => {
+              if (!rig.live) return;
+              e.preventDefault();
+              void leave();
+            }}
+            className="flex items-center gap-[7px]"
+            title="Leave stream"
+          >
             <Image src="/dasboard-images/nimbus-n.png" alt="" width={26} height={26} className="size-[26px] object-contain" />
             <span className="text-[17px] font-bold tracking-[0.35em] text-white">NIMBUS</span>
           </Link>

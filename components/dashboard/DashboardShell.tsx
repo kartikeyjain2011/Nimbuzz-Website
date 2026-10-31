@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { LaunchProvider } from "./Launcher";
+import { LibraryProvider } from "./Library";
 import { RightPanel } from "./RightPanel";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -16,6 +17,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
+    <LibraryProvider>
     <LaunchProvider>
       <div className="flex min-h-svh bg-black text-white">
         <Sidebar
@@ -31,5 +33,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         {!fullWidthRoutes.some((r) => pathname.startsWith(r)) && <RightPanel open={panelOpen} onToggle={() => setPanelOpen((o) => !o)} />}
       </div>
     </LaunchProvider>
+    </LibraryProvider>
   );
 }

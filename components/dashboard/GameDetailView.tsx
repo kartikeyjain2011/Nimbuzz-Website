@@ -7,8 +7,15 @@ import { dashArt, dashIcon, type DashGame } from "@/lib/dashboard";
 import { features, gameHref, stores, type GameDetail } from "@/lib/gameDetail";
 import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
-import { PlusIcon } from "./icons";
+import { MuteIcon, PlusIcon, VolumeIcon } from "./icons";
+import { canPlay, requiredPlan } from "@/lib/plans";
+import { useSubscription } from "../useSubscription";
+import { TrailerVideo } from "../TrailerVideo";
+import { BuyOnKinguin } from "./BuyOnKinguin";
+import { GameMenu } from "./GameMenu";
+import { useLibrary } from "./Library";
 import { LaunchModal } from "./LaunchModal";
+import { UpgradePrompt } from "./UpgradePrompt";
 import { DashPoster, RowHeader, Scroller } from "./Rows";
 
 const tabs = [
@@ -24,13 +31,67 @@ type TabId = (typeof tabs)[number]["id"];
 const ghostBtn = "bg-white/[0.03] outline outline-1 -outline-offset-1 outline-white/10 transition-all duration-300 hover:outline-white/40";
 
 function Hero({ game }: { game: GameDetail }) {
-  const [saved, setSaved] = useState(false);
+  const library = useLibrary();
+  const saved = library.has(game.title);
   const [liked, setLiked] = useState(false);
-  const [launching, setLaunching] = useState(false);
+  const [launchState, setLaunchState] = useState<"closed" | "launch" | "upgrade">("closed");
+  const { subscription, plan } = useSubscription();
+  const setLaunching = (open: boolean) => setLaunchState(!open ? "closed" : canPlay(subscription, game.slug) ? "launch" : "upgrade");
+  const launching = launchState === "launch";
+
+  const heroRef = useRef<HTMLElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero || !game.trailer) return;
+    const io = new IntersectionObserver(([e]) => {
+      const v = videoRef.current;
+      if (!v) return;
+      if (e.isIntersecting && document.visibilityState === "visible") void v.play().catch(() => {});
+      else v.pause();
+    }, { threshold: 0.35 });
+    io.observe(hero);
+    return () => io.disconnect();
+  }, [game.trailer]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (launchState !== "closed") v.pause();
+    else if (!ended) void v.play().catch(() => {});
+  }, [launchState, ended]);
+
+  const replay = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = 0;
+    setEnded(false);
+    void v.play();
+  };
 
   return (
-    <section className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-[16/10] lg:aspect-[1038/584]">
+    <section ref={heroRef} className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-[16/10] lg:aspect-[1038/584]">
       <Image src={game.backdrop} alt="" fill priority sizes="(min-width: 1280px) 1038px, 100vw" className="animate-[ken-burns_10s_ease-out_both] object-cover" />
+      {game.trailer && (
+        <TrailerVideo
+          ref={videoRef}
+          src={game.trailer}
+          autoPlay
+          muted={muted}
+          playsInline
+          preload="auto"
+          onPlaying={() => setPlaying(true)}
+          onEnded={() => {
+            setEnded(true);
+            setPlaying(false);
+          }}
+          className={`absolute inset-0 size-full object-cover transition-opacity duration-1000 ${playing ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
       <div className="absolute inset-x-0 bottom-0 h-[70%] bg-[linear-gradient(0deg,#000_0%,rgba(0,0,0,0)_100%)]" />
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.6)_0%,rgba(0,0,0,0)_60%)]" />
 
@@ -60,7 +121,8 @@ function Hero({ game }: { game: GameDetail }) {
           </button>
           <button
             type="button"
-            onClick={() => setSaved((s) => !s)}
+            onClick={() => library.toggle({ title: game.title, image: game.poster })}
+            aria-pressed={saved}
             className={`flex h-8 w-[120px] items-center justify-center gap-1 rounded-md text-xs font-bold ${saved ? "bg-brand/15 text-brand outline outline-1 -outline-offset-1 outline-brand" : `text-white ${ghostBtn}`}`}
           >
             <PlusIcon className={`size-4 transition-transform duration-300 ${saved ? "rotate-45" : ""}`} />
@@ -75,9 +137,10 @@ function Hero({ game }: { game: GameDetail }) {
           >
             <Icon name={dashIcon("basil_heart-outline")} className={`size-5 transition-transform duration-300 ${liked ? "scale-125" : ""}`} />
           </button>
-          <button type="button" aria-label="More options" className={`flex size-8 items-center justify-center rounded-md text-[#D9D9D9] ${ghostBtn}`}>
-            <Icon name={dashIcon("akar-icons_more-horizontal")} className="size-4 rotate-90" />
-          </button>
+          <GameMenu
+            title={game.title}
+            onWatchTrailer={game.trailer || game.gallery.length ? () => document.getElementById("media")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined}
+          />
         </div>
 
         <div className="flex animate-[fade-in_700ms_cubic-bezier(0.16,1,0.3,1)_240ms_both] flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#D0D0D0]">
@@ -93,6 +156,33 @@ function Hero({ game }: { game: GameDetail }) {
         </div>
       </div>
 
+      {game.trailer && (
+        <div className="absolute top-20 right-4 flex animate-[fade-in_600ms_ease-out_1s_both] items-center gap-2 sm:top-24 sm:right-[34px]">
+          {ended ? (
+            <button
+              type="button"
+              onClick={replay}
+              className="flex h-[31px] items-center gap-1.5 rounded-full bg-black/40 px-3 text-xs text-white outline outline-[0.7px] -outline-offset-[0.7px] outline-white/80 backdrop-blur transition-transform hover:scale-105"
+            >
+              <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+              </svg>
+              Replay trailer
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? "Unmute trailer" : "Mute trailer"}
+              className="flex h-[31px] items-center gap-1.5 rounded-full bg-black/40 px-3 text-xs text-white outline outline-[0.7px] -outline-offset-[0.7px] outline-white/80 backdrop-blur transition-transform hover:scale-105"
+            >
+              {muted ? <MuteIcon className="size-4" /> : <VolumeIcon className="size-4" />}
+              {muted ? "Unmute" : "Mute"}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="absolute right-4 bottom-6 hidden flex-col items-center gap-3 sm:right-[34px] sm:bottom-10 sm:flex">
         <p className="text-[13px] font-medium text-white">Launch via</p>
         <div className="flex gap-2">
@@ -104,6 +194,7 @@ function Hero({ game }: { game: GameDetail }) {
         </div>
       </div>
       <LaunchModal open={launching} onClose={() => setLaunching(false)} title={game.title} poster={game.poster} backdrop={game.backdrop} playHref={`/play/${game.slug}`} />
+      {launchState === "upgrade" && <UpgradePrompt title={game.title} image={game.backdrop} required={requiredPlan(game.slug)} current={plan} onClose={() => setLaunching(false)} />}
     </section>
   );
 }
@@ -139,6 +230,22 @@ function TabBar({ active, onSelect }: { active: TabId; onSelect: (id: TabId) => 
   );
 }
 
+function AboutText({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = text.length > 420;
+
+  return (
+    <div className="max-w-[747px]">
+      <p className={`text-sm leading-relaxed whitespace-pre-line text-[#D0D0D0] ${long && !expanded ? "line-clamp-4" : ""}`}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setExpanded((e) => !e)} className="mt-1 text-xs font-bold text-brand hover:underline">
+          {expanded ? "Show less" : "Read more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function SectionTitle({ children }: { children: string }) {
   return <h2 className="text-xl font-bold text-white">{children}</h2>;
 }
@@ -152,7 +259,7 @@ function MediaSection({ game }: { game: GameDetail }) {
     <div className="flex flex-col gap-4 md:flex-row md:items-end md:gap-[19px]">
       <div className="group relative aspect-video w-full overflow-hidden rounded-[19px] outline-[2.38px] -outline-offset-[2.38px] outline-white/80 md:w-[338px] md:shrink-0">
         {playing && game.trailer ? (
-          <video src={game.trailer} autoPlay controls playsInline className="absolute inset-0 size-full bg-black object-cover" />
+          <TrailerVideo src={game.trailer} autoPlay controls playsInline className="absolute inset-0 size-full bg-black object-cover" />
         ) : (
           <>
             <Image src={selected} alt="" fill sizes="338px" className="object-cover transition-transform duration-700 ease-snap group-hover:scale-105" />
@@ -240,7 +347,25 @@ export function GameDetailView({ game }: { game: GameDetail }) {
         <section id="details" className="flex scroll-mt-32 flex-col gap-2.5">
           <Reveal step="first" className="flex flex-col gap-2.5">
             <SectionTitle>{`About ${game.title}`}</SectionTitle>
-            <p className="max-w-[747px] text-sm leading-relaxed text-[#D0D0D0]">{game.about}</p>
+            <AboutText text={game.about} />
+            {game.facts && game.facts.length > 0 && (
+              <dl className="my-2 grid max-w-[747px] grid-cols-2 gap-2 sm:grid-cols-3">
+                {game.facts.map((f) => (
+                  <div key={f.label} className="rounded-lg bg-[#0E0E0E] px-3 py-2.5 outline outline-1 -outline-offset-1 outline-[#201B1B]">
+                    <dt className="text-[10px] tracking-wide text-[#888] uppercase">{f.label}</dt>
+                    <dd className={`mt-0.5 truncate text-sm ${f.label === "Metacritic" ? "font-bold text-brand" : "text-white"}`}>
+                      {f.href ? (
+                        <a href={f.href} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-brand hover:underline">
+                          {f.value}
+                        </a>
+                      ) : (
+                        f.value
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {game.tags.map((t) => (
                 <span key={t} className="rounded-full bg-[#1E1E1E] px-2.5 py-0.5 text-xs leading-5 text-white transition-colors hover:bg-brand/30">
@@ -278,6 +403,11 @@ export function GameDetailView({ game }: { game: GameDetail }) {
               </div>
             ))}
           </Reveal>
+          {game.buy && (
+            <Reveal step="third">
+              <BuyOnKinguin title={game.title} buy={game.buy} />
+            </Reveal>
+          )}
         </section>
 
         <section id="media" className="flex scroll-mt-32 flex-col gap-2.5">
@@ -292,6 +422,11 @@ export function GameDetailView({ game }: { game: GameDetail }) {
             <SectionTitle>Publishers</SectionTitle>
             {game.publisherLogo && <Image src={game.publisherLogo} alt="Publisher" width={98} height={30} className="h-[30px] w-auto object-contain object-left" />}
             <p className="text-xs leading-relaxed text-[#D0D0D0]">{game.publisher}</p>
+            {game.source === "rawg" && (
+              <a href="https://rawg.io" target="_blank" rel="noopener noreferrer" className="text-[10px] text-[#888] hover:text-white">
+                Game data from RAWG
+              </a>
+            )}
           </Reveal>
           <Reveal step="first" className="flex flex-col gap-2.5">
             <SectionTitle>Age</SectionTitle>

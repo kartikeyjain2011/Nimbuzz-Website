@@ -5,6 +5,8 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { gameHref } from "@/lib/gameDetail";
 import type { GameDetails } from "@/lib/games";
+import { useRawg } from "./RawgArt";
+import { TrailerVideo } from "./TrailerVideo";
 import { Icon } from "./ui";
 
 export const PREVIEW_WIDTH = 420;
@@ -20,6 +22,8 @@ type GamePreviewProps = {
 /** Expanded hover card, rendered in a portal so scrolling rows can't clip it. */
 export function GamePreview({ title, details, anchor, onEnter, onLeave }: GamePreviewProps) {
   const [trailerReady, setTrailerReady] = useState(false);
+  const live = useRawg().get(title);
+  const trailer = details.trailer ?? live?.trailer;
 
   const margin = 16;
   const width = Math.min(PREVIEW_WIDTH, window.innerWidth - margin * 2);
@@ -37,10 +41,10 @@ export function GamePreview({ title, details, anchor, onEnter, onLeave }: GamePr
       className="fixed z-[60] flex origin-center animate-[preview-in_350ms_cubic-bezier(0.16,1,0.3,1)] flex-col gap-[13px] overflow-hidden rounded-[30px] bg-black shadow-poster outline outline-1 -outline-offset-1 outline-white/80"
     >
       <div className="relative h-[200px] overflow-hidden rounded-t-[30px]">
-        <Image src={details.backdrop} alt="" fill sizes={`${PREVIEW_WIDTH}px`} className="object-cover" />
-        {details.trailer && (
-          <video
-            src={details.trailer}
+        <Image src={details.backdrop || live?.image || ""} alt="" fill sizes={`${PREVIEW_WIDTH}px`} className="object-cover" />
+        {trailer && (
+          <TrailerVideo
+            src={trailer}
             autoPlay
             muted
             loop

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { logos, posters, scenes, trailers } from "@/lib/media";
+import { useRawg } from "../RawgArt";
 import { Reveal } from "../Reveal";
 import { Button, Highlight, Photo } from "../ui";
 
@@ -17,6 +18,7 @@ const featured: Featured[] = [
 const AUTOPLAY_MS = 7000;
 
 export function Hero() {
+  const rawg = useRawg();
   const [active, setActive] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
   const [trailerReady, setTrailerReady] = useState(false);
@@ -50,7 +52,7 @@ export function Hero() {
             aria-hidden={i !== shown}
             className={`absolute inset-0 transition-[opacity,transform] duration-[1200ms] ease-snap ${i === shown ? "scale-100 opacity-100" : "scale-105 opacity-0"}`}
           >
-            <Photo src={game.scene} priority={i === 0} />
+            <Photo src={rawg.image(game.title, game.scene)} priority={i === 0} />
           </div>
         ))}
 
@@ -118,7 +120,7 @@ export function Hero() {
                       isActive ? "-translate-y-3 outline-2 outline-brand shadow-glow" : "outline-[1.39px] outline-white/80 hover:-translate-y-1.5"
                     }`}
                   >
-                    <Photo src={game.poster} alt={game.title} sizes="166px" className="transition-transform duration-700 ease-snap group-hover:scale-110" />
+                    <Photo src={rawg.image(game.title, game.poster)} alt={game.title} sizes="166px" className="transition-transform duration-700 ease-snap group-hover:scale-110" />
                     <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.44)_50%,#000_100%)]" />
                     {game.trailer && (
                       <span

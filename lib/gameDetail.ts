@@ -1,5 +1,6 @@
 import { catalog, dashIcon, type CatalogGame, type DashGame } from "./dashboard";
 import { gameDetails } from "./games";
+import { planById, requiredPlan } from "./plans";
 import { logos, posters, scenes, trailers } from "./media";
 
 const di = (hash: string) => `/dasboard-images/${hash}.png`;
@@ -69,6 +70,9 @@ export type GameDetail = {
   age: { rating: string; descriptors: string };
   similar: DashGame[];
   mayLike: DashGame[];
+  facts?: { label: string; value: string; href?: string }[];
+  buy?: import("./kinguin").KinguinBuy;
+  source?: "rawg";
 };
 
 type Overrides = Partial<Omit<GameDetail, "slug" | "title" | "poster">>;
@@ -133,6 +137,8 @@ const mayLikeDefault = pick([
 
 export const allGameSlugs = () => catalog.map((g) => slugify(g.title));
 
+export const getOverrides = (slug: string): Overrides => overrides[slug] ?? {};
+
 export function getGameDetail(slug: string): GameDetail | undefined {
   const base = catalog.find((g) => slugify(g.title) === slug);
   if (!base) return undefined;
@@ -150,7 +156,7 @@ export function getGameDetail(slug: string): GameDetail | undefined {
     rating: o.rating ?? base.rating,
     release: o.release ?? "Available now",
     platforms: o.platforms ?? "Web · Android · iOS · TV",
-    plan: o.plan ?? "Pro Plan",
+    plan: o.plan ?? `${planById(requiredPlan(slug)).name} Plan`,
     about: o.about ?? `Stream ${base.title} on any screen with Nimbus. No downloads, no installs, just press play and pick up right where you left off.`,
     tags: o.tags ?? base.genres,
     trailer: o.trailer,

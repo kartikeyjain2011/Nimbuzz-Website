@@ -3,54 +3,61 @@
 import Image from "next/image";
 import { useState } from "react";
 import { dashIcon } from "@/lib/dashboard";
+import { durations, inr, planById, plans, tier, type Months, type PlanId } from "@/lib/plans";
+import { useSubscription } from "../useSubscription";
 import { scenes } from "@/lib/media";
 import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
 
-const durations = [
-  { months: 1, label: "1 Month", discount: 0 },
-  { months: 3, label: "3 Months", discount: 0.05 },
-  { months: 6, label: "6 Months", discount: 0.1 },
-  { months: 12, label: "12 Months", discount: 0.2 },
-];
+const fmtDate = (unix?: number) => (unix ? new Date(unix * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : undefined);
 
-const plans = [
-  {
-    name: "Basic",
-    icon: "famicons_game-controller-outline",
-    blurb: "Jump into cloud gaming with no hardware.",
-    price: 799,
-    features: ["1080p at 60 FPS", "3-hour session length", "Standard queue priority", "10 GB cloud saves"],
-    gpu: "RTX 3060 / 8 GB VRAM",
-  },
-  {
-    name: "Pro",
-    icon: "ep_monitor",
-    blurb: "High frame rates and no queue wait.",
-    price: 1499,
-    features: ["1440p at 120 FPS", "Ray tracing enabled", "No queue priority", "50 GB cloud saves", "5.1 surround sound"],
-    gpu: "RTX 4070 Ti / 16 GB VRAM",
-    recommended: true,
-  },
-  {
-    name: "Premium",
-    icon: "famicons_hardware-chip-outline",
-    blurb: "4K at 120 FPS with full path tracing.",
-    price: 2499,
-    features: ["4K at 120 FPS", "Full path tracing and DLSS 3.5", "VIP fast-track access", "250 GB personal NVMe", "Priority support"],
-    gpu: "RTX 4090 / 24 GB VRAM",
-  },
-  {
-    name: "Ultimate",
-    icon: "ion_trophy",
-    blurb: "4K at 120 FPS with full path tracing.",
-    price: 2999,
-    features: ["4K at 240 FPS, 8K preview", "Dedicated bare-metal node", "500 GB personal NVMe", "Dolby Atmos spatial audio", "24/7 dedicated support"],
-    gpu: "RTX 4090 / 24 GB VRAM",
-  },
-];
+function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
+  const [confirming, setConfirming] = useState(false);
+  if (!s.subscription || !s.plan) return null;
+  const { subscription: sub } = s;
+  const end = fmtDate(sub.currentEnd);
 
-const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0E0E0E]/90 p-4 outline outline-1 -outline-offset-1 outline-brand/40 backdrop-blur sm:p-5">
+      <div className="flex items-center gap-3">
+        <span className="flex size-11 items-center justify-center rounded-full bg-brand shadow-glow">
+          <Icon name={dashIcon(planById(s.plan).icon)} className="size-6 text-white" />
+        </span>
+        <div>
+          <p className="text-base font-bold text-white">
+            {planById(s.plan).name} plan{" "}
+            <span className={`ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase ${sub.cancelAtEnd ? "bg-[#ED0C0C]/15 text-[#ff8a8a]" : "bg-brand/15 text-brand"}`}>
+              {sub.cancelAtEnd ? "Cancelled" : sub.status}
+            </span>
+          </p>
+          <p className="text-xs text-[#9AA29C]">
+            {sub.cancelAtEnd
+              ? `Access until ${end ?? "the end of this cycle"}. You won't be charged again.`
+              : sub.pendingPlan
+                ? `Switches to ${planById(sub.pendingPlan).name} on ${end ?? "your next renewal"}.`
+                : `Renews every ${sub.months} month${sub.months > 1 ? "s" : ""}${end ? ` · next on ${end}` : ""}.`}
+          </p>
+        </div>
+      </div>
+      {!sub.cancelAtEnd &&
+        (confirming ? (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-[#D0D0D0]">Cancel renewal?</span>
+            <button type="button" disabled={!!s.busy} onClick={() => s.cancel().then(() => setConfirming(false))} className="h-8 rounded-md bg-[#ED0C0C] px-3 font-bold text-white disabled:opacity-50">
+              {s.busy === "cancel" ? "Cancelling…" : "Yes, cancel"}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-md px-3 text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/20 hover:text-white">
+              Keep plan
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirming(true)} className="h-8 rounded-md px-3 text-xs font-bold text-[#ff8a8a] outline outline-1 -outline-offset-1 outline-[#ED0C0C]/40 transition-colors hover:bg-[#ED0C0C]/10">
+            Cancel subscription
+          </button>
+        ))}
+    </div>
+  );
+}
 
 const pill = "relative overflow-hidden rounded-3xl px-5 py-2 text-sm transition-colors duration-300 sm:text-base";
 const activePill =
@@ -78,10 +85,11 @@ function Segmented<T extends string | number>({ options, value, onChange, label 
   );
 }
 
-export function SubscriptionView() {
-  const [months, setMonths] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
+export function SubscriptionView({ highlight, reason }: { highlight?: PlanId; reason?: string }) {
+  const s = useSubscription();
+  const [months, setMonths] = useState<Months>(1);
   const duration = durations.find((d) => d.months === months)!;
+  const currentTier = s.plan ? tier(s.plan) : -1;
   const billing = months === 12 ? "annual" : "monthly";
 
   return (
@@ -108,6 +116,16 @@ export function SubscriptionView() {
           <p className="text-base text-[#D0D0D0]">Flexible plans built for every kind of player.</p>
         </Reveal>
 
+        {reason && !s.plan && (
+          <p className="rounded-xl bg-brand/10 px-4 py-3 text-sm text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-brand/40">{reason}</p>
+        )}
+        <CurrentPlan s={s} />
+        {s.error && s.error !== "Payment cancelled" && (
+          <p role="alert" className="rounded-xl bg-[#ED0C0C]/10 px-4 py-3 text-sm text-[#ff8a8a] outline outline-1 -outline-offset-1 outline-[#ED0C0C]/40">
+            {s.error}
+          </p>
+        )}
+
         <Reveal step="second" className="flex flex-col items-center gap-2">
           <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
             <Segmented label="Plan duration" value={months} onChange={setMonths} options={durations.map((d) => ({ value: d.months, label: d.label }))} />
@@ -122,7 +140,21 @@ export function SubscriptionView() {
             <div className="-mx-4 flex snap-x snap-mandatory items-end gap-5 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
               {plans.map((p, i) => {
                 const monthly = p.price * (1 - duration.discount);
-                const isSelected = selected === p.name;
+                const t = tier(p.id);
+                const isCurrent = t === currentTier;
+                const isPending = s.subscription?.pendingPlan === p.id;
+                const isSelected = isCurrent || (!s.plan && highlight === p.id);
+                const action = !s.plan ? "subscribe" : t > currentTier ? "upgrade" : t < currentTier ? "downgrade" : "current";
+                const label =
+                  s.busy === p.id
+                    ? action === "downgrade"
+                      ? "Scheduling…"
+                      : "Opening checkout…"
+                    : { subscribe: `Select ${p.name}`, upgrade: `Upgrade to ${p.name}`, downgrade: isPending ? "Downgrade scheduled" : `Downgrade to ${p.name}`, current: "✓ Current plan" }[action];
+                const onClick = () => {
+                  if (action === "subscribe" || action === "upgrade") void s.subscribe(p.id, months);
+                  else if (action === "downgrade" && !isPending) void s.downgrade(p.id);
+                };
                 const card = (
                   <div
                     className={`group relative flex h-full flex-col gap-[30px] overflow-hidden rounded-t-3xl rounded-b-[30px] bg-card p-6 shadow-card outline outline-1 -outline-offset-1 transition-all duration-500 ease-snap ${
@@ -167,11 +199,18 @@ export function SubscriptionView() {
                     <div className="relative flex flex-col gap-2.5">
                       <button
                         type="button"
-                        onClick={() => setSelected(p.name)}
-                        aria-pressed={isSelected}
-                        className="flex h-[46px] items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:brightness-110"
+                        onClick={onClick}
+                        disabled={!s.isLoaded || !!s.busy || action === "current" || isPending}
+                        className={`flex h-[46px] items-center justify-center gap-2 rounded-md text-base font-bold transition-all duration-300 disabled:cursor-default ${
+                          action === "downgrade"
+                            ? "bg-white/[0.03] text-white outline outline-1 -outline-offset-1 outline-white/20 hover:outline-white/50 disabled:opacity-60"
+                            : action === "current"
+                              ? "bg-brand/15 text-brand outline outline-1 -outline-offset-1 outline-brand"
+                              : "bg-brand text-white shadow-glow hover:-translate-y-0.5 hover:brightness-110 disabled:translate-y-0 disabled:opacity-60"
+                        }`}
                       >
-                        {isSelected ? `✓ ${p.name} selected` : `Select ${p.name}`}
+                        {s.busy === p.id && <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
+                        {label}
                       </button>
                       <p className="text-center text-[15px] text-[#808080]">{p.gpu}</p>
                     </div>
@@ -184,7 +223,7 @@ export function SubscriptionView() {
                     style={{ animationDelay: `${i * 90}ms` }}
                     className="w-[300px] shrink-0 animate-[fade-in_700ms_cubic-bezier(0.16,1,0.3,1)_both] snap-start sm:w-[340px] lg:w-[394px]"
                   >
-                    {p.recommended ? (
+                    {"recommended" in p && p.recommended ? (
                       <div className="overflow-hidden rounded-t-3xl rounded-b-[30px] outline outline-2 outline-brand">
                         <div className="relative flex items-center justify-center gap-1.5 overflow-hidden bg-brand pt-1.5 pb-10 font-inter-tight text-[15px] font-medium text-white">
                           <span className="pointer-events-none absolute inset-0 animate-[shimmer_3s_linear_infinite] bg-[repeating-linear-gradient(115deg,rgba(255,255,255,0.15)_0_40px,transparent_40px_80px)] bg-[length:200%_100%]" />

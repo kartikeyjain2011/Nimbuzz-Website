@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { dashArt, dashIcon, featured as defaultSlides, type FeaturedGame } from "@/lib/dashboard";
 import { Icon } from "../ui";
 import { MuteIcon, PlusIcon, VolumeIcon } from "./icons";
+import { useRawg } from "../RawgArt";
+import { TrailerVideo } from "../TrailerVideo";
+import { GameMenu } from "./GameMenu";
+import { useLibrary } from "./Library";
 import { useLaunch } from "./Launcher";
 
 const PlayIcon = ({ className }: { className?: string }) => <Icon name={dashIcon("at-icons_play")} className={className} />;
-const DotsIcon = ({ className }: { className?: string }) => <Icon name={dashIcon("akar-icons_more-horizontal")} className={`rotate-90 ${className ?? ""}`} />;
-
 const SLIDE_MS = 8000;
 
 export function FeaturedCarousel({ slides = defaultSlides }: { slides?: FeaturedGame[] }) {
@@ -18,7 +20,7 @@ export function FeaturedCarousel({ slides = defaultSlides }: { slides?: Featured
   const [index, setIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
-  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const library = useLibrary();
 
   useEffect(() => {
     if (paused) return;
@@ -26,8 +28,10 @@ export function FeaturedCarousel({ slides = defaultSlides }: { slides?: Featured
     return () => clearTimeout(id);
   }, [index, paused, featured.length]);
 
+  const rawg = useRawg();
   const game = featured[index];
-  const isSaved = saved.has(game.title);
+  const trailer = game.trailer ?? rawg.get(game.title)?.trailer;
+  const isSaved = library.has(game.title);
 
   return (
     <section
@@ -52,10 +56,10 @@ export function FeaturedCarousel({ slides = defaultSlides }: { slides?: Featured
         </div>
       ))}
 
-      {game.trailer && (
-        <video
-          key={game.trailer}
-          src={game.trailer}
+      {trailer && (
+        <TrailerVideo
+          key={trailer}
+          src={trailer}
           autoPlay
           muted={muted}
           loop
@@ -92,14 +96,8 @@ export function FeaturedCarousel({ slides = defaultSlides }: { slides?: Featured
           </button>
           <button
             type="button"
-            onClick={() =>
-              setSaved((prev) => {
-                const next = new Set(prev);
-                if (next.has(game.title)) next.delete(game.title);
-                else next.add(game.title);
-                return next;
-              })
-            }
+            onClick={() => library.toggle({ title: game.title })}
+            aria-pressed={isSaved}
             className={`flex h-8 w-[120px] items-center justify-center gap-1 rounded-md text-xs font-bold outline outline-1 -outline-offset-1 transition-all duration-300 ${
               isSaved ? "bg-brand/15 text-brand outline-brand" : "bg-white/[0.03] text-white outline-white/10 hover:outline-white/40"
             }`}
@@ -107,14 +105,12 @@ export function FeaturedCarousel({ slides = defaultSlides }: { slides?: Featured
             <PlusIcon className={`size-4 transition-transform duration-300 ${isSaved ? "rotate-45" : ""}`} />
             {isSaved ? "In Library" : "Add to Library"}
           </button>
-          <button type="button" aria-label="More options" className="flex size-8 items-center justify-center rounded-md bg-white/[0.03] text-[#D9D9D9] outline outline-1 -outline-offset-1 outline-white/10 transition-colors hover:outline-white/40">
-            <DotsIcon className="size-4" />
-          </button>
+          <GameMenu title={game.title} showDetails />
         </div>
       </div>
 
       <div className="absolute right-4 bottom-6 flex flex-col items-end gap-3 sm:right-[34px] sm:bottom-10">
-        {game.trailer && (
+        {trailer && (
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}

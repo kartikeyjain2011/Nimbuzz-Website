@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GameDetails } from "@/lib/games";
 import { GamePreview } from "./GamePreview";
+import { useRawg } from "./RawgArt";
+import { TrailerVideo } from "./TrailerVideo";
 import { Photo } from "./ui";
 
 type GameCardProps = {
@@ -22,7 +24,10 @@ const CLOSE_DELAY = 120;
  * Poster card. With `details`, hovering opens an expanded preview card;
  * otherwise the trailer (if any) plays inside the poster.
  */
-export function GameCard({ title, image, trailer, details, capitalize = false, className = "", children }: GameCardProps) {
+export function GameCard({ title, image: localImage, trailer: localTrailer, details, capitalize = false, className = "", children }: GameCardProps) {
+  const rawg = useRawg();
+  const image = rawg.image(title, localImage);
+  const trailer = localTrailer ?? rawg.get(title)?.trailer;
   const cardRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hovering = useRef(false);
@@ -95,7 +100,7 @@ export function GameCard({ title, image, trailer, details, capitalize = false, c
     >
       <Photo src={image} alt={title} sizes="166px" className="transition-transform duration-700 ease-snap group-hover:scale-110" />
       {inlineTrailer && (
-        <video
+        <TrailerVideo
           ref={videoRef}
           src={armed ? trailer : undefined}
           muted

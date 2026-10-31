@@ -7,6 +7,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { type DashGame, type Genre, genres } from "@/lib/dashboard";
 import { Reveal } from "../Reveal";
 import { ChevronIcon, PlayIcon } from "./icons";
+import { useRawg } from "../RawgArt";
+import { TrailerVideo } from "../TrailerVideo";
 import { useLaunch } from "./Launcher";
 
 /** Horizontal scroller with fade edge and arrow buttons. */
@@ -58,12 +60,29 @@ function Fallback({ title }: { title: string }) {
   );
 }
 
-export function DashPoster({ title, image, small = false }: DashGame & { small?: boolean }) {
+export function DashPoster({ title, image: localImage, small = false }: DashGame & { small?: boolean }) {
   const launch = useLaunch();
+  const rawg = useRawg();
+  const image = rawg.image(title, localImage);
+  const trailer = small ? undefined : rawg.get(title)?.trailer;
+  const [hovered, setHovered] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const enter = () => {
+    if (!trailer) return;
+    timer.current = setTimeout(() => setHovered(true), 450);
+  };
+  const leave = () => {
+    clearTimeout(timer.current);
+    setHovered(false);
+    setPlaying(false);
+  };
   return (
     <Link
       href={gameHref(title)}
       draggable={false}
+      onMouseEnter={enter}
+      onMouseLeave={leave}
       className={`group relative block shrink-0 cursor-pointer overflow-hidden shadow-poster outline -outline-offset-[1.39px] outline-white/80 transition-all duration-500 ease-snap hover:-translate-y-2 hover:outline-brand ${
         small ? "h-[145px] w-[93px] rounded-md outline-[0.77px]" : "h-[259px] w-[166px] rounded-[11px] outline-[1.39px]"
       }`}
@@ -73,7 +92,18 @@ export function DashPoster({ title, image, small = false }: DashGame & { small?:
       ) : (
         <Fallback title={title} />
       )}
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.44)_50%,#000_100%)]" />
+      {hovered && trailer && (
+        <TrailerVideo
+          src={trailer}
+          autoPlay
+          muted
+          loop
+          playsInline
+          onPlaying={() => setPlaying(true)}
+          className={`absolute inset-0 size-full object-cover transition-opacity duration-500 ${playing ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+      <div className={`absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.44)_50%,#000_100%)] transition-opacity duration-500 ${playing ? "opacity-50" : ""}`} />
       <button
         type="button"
         aria-label={`Play ${title}`}
@@ -92,8 +122,9 @@ export function DashPoster({ title, image, small = false }: DashGame & { small?:
 
 type ContinueGame = { title: string; image?: string; hours: number; progress: number };
 
-export function ContinueCard({ title, image, hours, progress }: ContinueGame) {
+export function ContinueCard({ title, image: localImage, hours, progress }: ContinueGame) {
   const launch = useLaunch();
+  const image = useRawg().image(title, localImage);
   return (
     <div className="group relative h-[140px] w-[280px] shrink-0 cursor-pointer overflow-hidden rounded-lg outline outline-1 -outline-offset-1 outline-white/80 transition-all duration-500 ease-snap hover:-translate-y-1 hover:outline-brand sm:w-[310px]">
       {image ? (

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { player, profile } from "@/lib/dashboard";
 import { gameHref } from "@/lib/gameDetail";
 import { Reveal } from "../Reveal";
+import { RawgImage } from "../RawgArt";
 import { ProfileHeader } from "./ProfileHeader";
 import { RowHeader } from "./Rows";
 
@@ -74,7 +75,7 @@ export function ProfileView() {
                       style={{ animationDelay: `${i * 60}ms` }}
                       className="group relative aspect-[166/259] w-[140px] shrink-0 animate-[fade-in_600ms_cubic-bezier(0.16,1,0.3,1)_both] snap-start overflow-hidden rounded-[11px] shadow-poster outline outline-[1.39px] -outline-offset-[1.39px] outline-white/80 transition-all duration-500 ease-snap hover:-translate-y-1.5 hover:outline-brand sm:w-[166px]"
                     >
-                      <Image src={g.image} alt={g.title} fill sizes="166px" className="object-cover transition-transform duration-700 ease-snap group-hover:scale-110" />
+                      <RawgImage title={g.title} src={g.image} alt={g.title} fill sizes="166px" className="object-cover transition-transform duration-700 ease-snap group-hover:scale-110" />
                       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.44)_50%,#000_100%)]" />
                       <span className="absolute inset-x-2.5 bottom-3 line-clamp-3 text-sm leading-tight text-white capitalize sm:text-[16.6px]">{g.title}</span>
                     </Link>

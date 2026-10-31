@@ -8,21 +8,26 @@ import { type CatalogGame, type Genre, dashArt, dashIcon, genres } from "@/lib/d
 import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
 import { PlusIcon } from "./icons";
+import { useRawg } from "../RawgArt";
 import { useLaunch } from "./Launcher";
+import { useLibrary } from "./Library";
 
 const PAGE_SIZE = 8;
 
 function GameTile({ game, index }: { game: CatalogGame; index: number }) {
-  const [saved, setSaved] = useState(false);
   const launch = useLaunch();
+  const library = useLibrary();
+  const image = useRawg().image(game.title, game.image);
+  const saved = library.has(game.title);
+  const rating = game.rating;
 
   return (
     <div
       style={{ animationDelay: `${(index % PAGE_SIZE) * 60}ms` }}
       className="group relative aspect-[166/259] w-full animate-[fade-in_600ms_cubic-bezier(0.16,1,0.3,1)_both] overflow-hidden rounded-[11px] shadow-poster outline outline-[1.39px] -outline-offset-[1.39px] outline-white/80 transition-all duration-500 ease-snap hover:-translate-y-2 hover:outline-brand"
     >
-      {game.image && (
-        <Image src={game.image} alt={game.title} fill sizes="(min-width: 768px) 180px, 45vw" className="object-cover transition-transform duration-700 ease-snap group-hover:scale-110" />
+      {image && (
+        <Image src={image} alt={game.title} fill sizes="(min-width: 768px) 180px, 45vw" className="object-cover transition-transform duration-700 ease-snap group-hover:scale-110" />
       )}
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.44)_50%,#000_100%)]" />
       <Link href={gameHref(game.title)} aria-label={`View ${game.title}`} className="absolute inset-0" />
@@ -30,7 +35,7 @@ function GameTile({ game, index }: { game: CatalogGame; index: number }) {
       <div className="pointer-events-none absolute inset-x-2 bottom-3 flex flex-col gap-1.5 [&_button]:pointer-events-auto">
         <p className="flex items-center gap-1 text-[10px] leading-5 text-white">
           <Image src={dashArt.ratingStar} alt="" width={10} height={10} />
-          {game.rating}
+          {rating}
         </p>
         <div className="flex items-end justify-between gap-1.5">
           <p className="line-clamp-2 flex-1 text-sm leading-tight text-white capitalize sm:text-base">{game.title}</p>
@@ -38,7 +43,7 @@ function GameTile({ game, index }: { game: CatalogGame; index: number }) {
             type="button"
             aria-label={saved ? `Remove ${game.title} from library` : `Add ${game.title} to library`}
             aria-pressed={saved}
-            onClick={() => setSaved((s) => !s)}
+            onClick={() => library.toggle({ title: game.title, image })}
             className={`flex size-6 shrink-0 items-center justify-center rounded-md outline outline-1 -outline-offset-1 transition-all duration-300 ${
               saved ? "bg-brand/20 text-brand outline-brand" : "bg-white/[0.03] text-[#D9D9D9] outline-white/10 hover:outline-white/40"
             }`}
