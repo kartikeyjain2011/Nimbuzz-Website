@@ -1,9 +1,11 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { cancelSubscription, getStoredSubscription, storeSubscription } from "@/lib/razorpay.server";
+import { backendSubscriptions, forward } from "@/lib/backendSubscription.server";
 
 /** Stops renewals. Access continues until the end of the paid cycle. */
 export async function POST() {
+  if (backendSubscriptions) return forward("/cancel", { method: "POST" });
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 

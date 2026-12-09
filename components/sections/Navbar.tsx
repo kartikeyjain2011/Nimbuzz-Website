@@ -6,11 +6,11 @@ import { useState } from "react";
 import { NimbusMark } from "../ui";
 
 const links = [
-  { label: "Discover Games", href: "#discover" },
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Play Anywhere", href: "#play-anywhere" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "FAQs", href: "#faq" },
+  { label: "Discover Games", href: "/#discover" },
+  { label: "How it works", href: "/#how-it-works" },
+  { label: "Play Anywhere", href: "/#play-anywhere" },
+  { label: "Pricing", href: "/#pricing" },
+  { label: "FAQs", href: "/#faq" },
 ];
 
 const primaryBtn =
@@ -22,10 +22,10 @@ export function Navbar() {
   return (
     <header className="fixed inset-x-0 top-4 z-50 px-4 md:top-10">
       <nav className="mx-auto flex h-[76px] max-w-[1000px] items-center justify-between rounded-[20px] bg-[linear-gradient(90deg,rgba(0,0,0,0.8)_0%,rgba(14,14,14,0.8)_100%)] px-5 backdrop-blur-md md:h-20 md:px-[30px]">
-        <a href="#" aria-label="Nimbus home" className="flex items-center gap-2.5">
+        <Link href="/" aria-label="Nimbus home" className="flex items-center gap-2.5">
           <NimbusMark className="h-[29px] w-[44px] md:h-10 md:w-[60px]" />
           <span className="text-xl font-bold tracking-[0.35em] text-white lg:hidden">NIMBUS</span>
-        </a>
+        </Link>
 
         <ul className="hidden items-center gap-6 lg:flex">
           {links.map((link) => (
@@ -46,7 +46,7 @@ export function Navbar() {
           <Show when="signed-in">
             <UserButton />
           </Show>
-          <Link href="/dashboard" className={primaryBtn}>
+          <Link href="/waitlist" className={primaryBtn}>
             Start Streaming
           </Link>
         </div>
@@ -80,7 +80,7 @@ export function Navbar() {
             </li>
           ))}
           <li className="pt-2 md:hidden">
-            <Link href="/dashboard" onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
+            <Link href="/waitlist" onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
               Start Streaming
             </Link>
           </li>

@@ -83,13 +83,14 @@ export type Subscription = {
   cancelAtEnd?: boolean;
 };
 
-const live = new Set(["authenticated", "active", "pending"]);
+/** Never playable: not yet charged (created/authenticated) or renewal failed (halted). */
+const unpaid = new Set(["created", "authenticated", "halted", "expired"]);
 
-/** The plan a user can play with right now, or null. */
+/** The plan a user can play with right now — only while a paid cycle is running. Mirrors the backend's activePlan. */
 export const activePlan = (sub?: Subscription | null): PlanId | null => {
-  if (!sub) return null;
-  if (live.has(sub.status)) return sub.plan;
-  if (sub.currentEnd && sub.currentEnd * 1000 > Date.now() && sub.status !== "halted") return sub.plan;
+  if (!sub || unpaid.has(sub.status)) return null;
+  if (sub.status === "active") return sub.plan;
+  if (sub.currentEnd && sub.currentEnd * 1000 > Date.now()) return sub.plan;
   return null;
 };
 

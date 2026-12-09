@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { dashIcon } from "@/lib/dashboard";
 import { durations, inr, planById, plans, tier, type Months, type PlanId } from "@/lib/plans";
 import { useSubscription } from "../useSubscription";
@@ -85,8 +86,13 @@ function Segmented<T extends string | number>({ options, value, onChange, label 
   );
 }
 
-export function SubscriptionView({ highlight, reason }: { highlight?: PlanId; reason?: string }) {
+export function SubscriptionView({ highlight, reason, next }: { highlight?: PlanId; reason?: string; next?: string }) {
   const s = useSubscription();
+  const router = useRouter();
+  const plan = s.plan;
+  useEffect(() => {
+    if (next && plan) router.replace(next);
+  }, [next, plan, router]);
   const [months, setMonths] = useState<Months>(1);
   const duration = durations.find((d) => d.months === months)!;
   const currentTier = s.plan ? tier(s.plan) : -1;

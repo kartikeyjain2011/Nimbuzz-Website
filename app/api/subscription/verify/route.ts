@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { isMonths, isPlanId, type Subscription } from "@/lib/plans";
 import { cancelSubscription, fetchSubscription, getStoredSubscription, storeSubscription, verifySubscriptionSignature } from "@/lib/razorpay.server";
+import { backendSubscriptions, forward } from "@/lib/backendSubscription.server";
 
 /** Called by Checkout's success handler. Verifies the signature, then saves the plan on the Clerk user. */
 export async function POST(req: Request) {
@@ -10,6 +11,9 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const { razorpay_payment_id: paymentId, razorpay_subscription_id: subscriptionId, razorpay_signature: signature } = body ?? {};
+  if (backendSubscriptions) {
+    return forward("/verify", { method: "POST", body: { razorpay_payment_id: paymentId, razorpay_subscription_id: subscriptionId, razorpay_signature: signature } });
+  }
   if (!paymentId || !subscriptionId || !signature || !verifySubscriptionSignature(paymentId, subscriptionId, signature)) {
     return NextResponse.json({ error: "Payment verification failed" }, { status: 400 });
   }

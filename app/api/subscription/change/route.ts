@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { activePlan, isPlanId, tier } from "@/lib/plans";
 import { changeSubscriptionPlan, getStoredSubscription, storeSubscription } from "@/lib/razorpay.server";
+import { backendSubscriptions, forward } from "@/lib/backendSubscription.server";
 
 /** Downgrade: switches the plan at the end of the current billing cycle. */
 export async function POST(req: Request) {
@@ -9,6 +10,7 @@ export async function POST(req: Request) {
   if (!userId) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
   const { plan } = await req.json().catch(() => ({}));
+  if (backendSubscriptions) return forward("/downgrade", { method: "POST", body: { plan } });
   const stored = await getStoredSubscription(userId);
   const current = activePlan(stored);
   if (!stored || !current) return NextResponse.json({ error: "No active subscription" }, { status: 400 });

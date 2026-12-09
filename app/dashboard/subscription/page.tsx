@@ -6,11 +6,16 @@ export const metadata: Metadata = {
   title: "Subscription — Nimbus",
 };
 
-type Props = { searchParams: Promise<{ plan?: string; game?: string }> };
+type Props = { searchParams: Promise<{ plan?: string; game?: string; welcome?: string }> };
 
 export default async function SubscriptionPage({ searchParams }: Props) {
-  const { plan, game } = await searchParams;
-  const highlight = isPlanId(plan) ? plan : undefined;
-  const reason = game && highlight ? `${game} streams on the ${planById(highlight).name} plan or higher. Pick a plan to start playing.` : undefined;
-  return <SubscriptionView highlight={highlight} reason={reason} />;
+  const { plan, game, welcome } = await searchParams;
+  const highlight = isPlanId(plan) ? plan : welcome ? "pro" : undefined;
+  const reason =
+    game && highlight
+      ? `${game} streams on the ${planById(highlight).name} plan or higher. Pick a plan to start playing.`
+      : welcome
+        ? "Welcome to Nimbus! Choose a plan to unlock your dashboard and start streaming — your games, library and stats open up as soon as the payment goes through."
+        : undefined;
+  return <SubscriptionView highlight={highlight} reason={reason} next={welcome ? "/dashboard" : undefined} />;
 }
