@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (!isPlanId(plan) || tier(plan) >= tier(current)) return NextResponse.json({ error: "Pick a lower plan to downgrade" }, { status: 400 });
 
   try {
-    const remote = await changeSubscriptionPlan(stored.subscriptionId, plan, stored.months);
+    const remote = await changeSubscriptionPlan(stored.subscriptionId, plan);
     const subscription = { ...stored, pendingPlan: plan, cancelAtEnd: false, status: remote.status, currentEnd: remote.current_end ?? stored.currentEnd };
     await storeSubscription(userId, subscription);
     return NextResponse.json({ subscription });

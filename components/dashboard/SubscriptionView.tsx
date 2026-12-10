@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dashIcon } from "@/lib/dashboard";
-import { durations, inr, planById, plans, tier, type Months, type PlanId } from "@/lib/plans";
+import { planById, plans, tier, type PlanId } from "@/lib/plans";
+import { FoundingBanner, PlanPrice } from "../plans/PlanPrice";
 import { useSubscription } from "../useSubscription";
 import { scenes } from "@/lib/media";
 import { Reveal } from "../Reveal";
@@ -60,32 +61,6 @@ function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
   );
 }
 
-const pill = "relative overflow-hidden rounded-3xl px-5 py-2 text-sm transition-colors duration-300 sm:text-base";
-const activePill =
-  "bg-[rgba(0,12,29,0.8)] font-medium text-white outline outline-2 -outline-offset-2 outline-white/40 before:absolute before:-inset-6 before:-z-10 before:bg-[linear-gradient(135deg,rgba(22,163,74,0.8)_25%,rgba(17,78,53,0.8)_93%)] before:blur-xl";
-
-function Segmented<T extends string | number>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex items-center rounded-[30px] bg-black/5 p-1 outline outline-1 -outline-offset-1 outline-white/80">
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <button
-            key={o.label}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(o.value)}
-            className={`${pill} isolate whitespace-nowrap ${active ? activePill : "text-[#D0D0D0] hover:text-white"}`}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function SubscriptionView({ highlight, reason, next }: { highlight?: PlanId; reason?: string; next?: string }) {
   const s = useSubscription();
   const router = useRouter();
@@ -93,10 +68,7 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
   useEffect(() => {
     if (next && plan) router.replace(next);
   }, [next, plan, router]);
-  const [months, setMonths] = useState<Months>(1);
-  const duration = durations.find((d) => d.months === months)!;
   const currentTier = s.plan ? tier(s.plan) : -1;
-  const billing = months === 12 ? "annual" : "monthly";
 
   return (
     <div className="relative">
@@ -109,17 +81,9 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
         <Reveal step="first" className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <h1 className="text-2xl font-medium text-white sm:text-[30px]">Your gaming, your plan.</h1>
-            <Segmented
-              label="Billing"
-              value={billing}
-              onChange={(v) => setMonths(v === "annual" ? 12 : 1)}
-              options={[
-                { value: "monthly", label: "Monthly" },
-                { value: "annual", label: "Annually" },
-              ]}
-            />
+            <span className="rounded-full bg-white/[0.04] px-4 py-1.5 text-sm text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/15">Billed yearly · prices include 18% GST</span>
           </div>
-          <p className="text-base text-[#D0D0D0]">Flexible plans built for every kind of player.</p>
+          <p className="text-base text-[#D0D0D0]">Two plans, one simple yearly price.</p>
         </Reveal>
 
         {reason && !s.plan && (
@@ -132,20 +96,14 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
           </p>
         )}
 
-        <Reveal step="second" className="flex flex-col items-center gap-2">
-          <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
-            <Segmented label="Plan duration" value={months} onChange={setMonths} options={durations.map((d) => ({ value: d.months, label: d.label }))} />
-          </div>
-          <p className={`text-xs text-brand transition-opacity duration-300 ${duration.discount ? "opacity-100" : "opacity-0"}`}>
-            You save {duration.discount * 100}% with the {duration.label.toLowerCase()} plan
-          </p>
+        <Reveal step="second">
+          <FoundingBanner />
         </Reveal>
 
         <Reveal step="third">
           <div className="relative">
-            <div className="-mx-4 flex snap-x snap-mandatory items-end gap-5 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+            <div className="-mx-4 flex snap-x snap-mandatory items-end justify-center gap-5 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
               {plans.map((p, i) => {
-                const monthly = p.price * (1 - duration.discount);
                 const t = tier(p.id);
                 const isCurrent = t === currentTier;
                 const isPending = s.subscription?.pendingPlan === p.id;
@@ -158,7 +116,7 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
                       : "Opening checkout…"
                     : { subscribe: `Select ${p.name}`, upgrade: `Upgrade to ${p.name}`, downgrade: isPending ? "Downgrade scheduled" : `Downgrade to ${p.name}`, current: "✓ Current plan" }[action];
                 const onClick = () => {
-                  if (action === "subscribe" || action === "upgrade") void s.subscribe(p.id, months);
+                  if (action === "subscribe" || action === "upgrade") void s.subscribe(p.id);
                   else if (action === "downgrade" && !isPending) void s.downgrade(p.id);
                 };
                 const card = (
@@ -178,13 +136,7 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
                         <h2 className="text-[22px] leading-tight text-white">{p.name}</h2>
                         <p className="text-[17px] leading-relaxed text-[#999]">{p.blurb}</p>
                       </div>
-                      <p className="text-white">
-                        <span key={`${p.name}-${months}`} className="inline-block animate-[fade-in_400ms_cubic-bezier(0.16,1,0.3,1)_both] text-[40px] leading-tight font-medium sm:text-5xl">
-                          {inr(monthly)}
-                        </span>
-                        <span className="text-[34px] font-light sm:text-[42px]">/mo</span>
-                      </p>
-                      <p className="-mt-3 h-4 text-xs text-[#808080]">{months > 1 && `Billed ${inr(monthly * months)} every ${duration.label.toLowerCase()}`}</p>
+                      <PlanPrice id={p.id} size="lg" />
                     </div>
 
                     <hr className="relative border-[#262626]" />

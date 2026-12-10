@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { cyclePrice, durations, inr, planById, plans, type Months, type PlanId } from "@/lib/plans";
+import { currentPlan, inr, planById, plans, type PlanId } from "@/lib/plans";
+import { usePricing } from "../usePricing";
+import { FoundingBanner, PlanPrice } from "../plans/PlanPrice";
 import { dashIcon } from "@/lib/dashboard";
 import { Highlight, Icon } from "../ui";
 import { waitlistGate } from "@/lib/planGate";
@@ -59,8 +61,8 @@ function Reserved({ entry, reserved }: { entry: WaitlistEntry; reserved: number 
 
 export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
   const w = useWaitlist();
-  const [months, setMonths] = useState<Months>(1);
-  const [selected, setSelected] = useState<PlanId>(initialPlan ?? "pro");
+  const pricing = usePricing();
+  const [selected, setSelected] = useState<PlanId>(initialPlan ?? "performance");
   const [token, setToken] = useState<string | null>(null);
   const captcha = useRef<TurnstileHandle>(null);
 
@@ -69,7 +71,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
   const busy = w.state.kind === "paying" || w.state.kind === "confirming";
   const needsCaptcha = !!turnstileSiteKey && !token;
   const join = async () => {
-    await w.join(w.hasPlan && w.plan ? w.plan : selected, months, token);
+    await w.join(w.hasPlan && w.plan ? currentPlan(w.plan) : selected, token);
     captcha.current?.reset(); // tokens are single-use
   };
   const signInHref = `/sign-in?redirect_url=${encodeURIComponent(`/waitlist?plan=${selected}`)}`;
@@ -98,28 +100,12 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
         </p>
       )}
 
-      {!w.hasPlan && (
-        <div role="tablist" aria-label="Billing cycle" className="mx-auto flex flex-wrap justify-center gap-2">
-          {durations.map((d) => (
-            <button
-              key={d.months}
-              type="button"
-              role="tab"
-              aria-selected={months === d.months}
-              onClick={() => setMonths(d.months)}
-              className={`h-10 rounded-full px-4 text-sm transition-colors outline outline-1 -outline-offset-1 ${months === d.months ? "bg-brand text-white outline-brand" : "text-[#d0d0d0] outline-white/20 hover:outline-white/50"}`}
-            >
-              {d.label}
-              {d.discount ? <span className="ml-1.5 text-xs opacity-80">−{d.discount * 100}%</span> : null}
-            </button>
-          ))}
-        </div>
-      )}
+      {!w.hasPlan && <FoundingBanner />}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="mx-auto grid w-full max-w-[860px] gap-4 md:grid-cols-2">
         {plans.map((p) => {
           const active = selected === p.id;
-          const owned = w.plan === p.id;
+          const owned = !!w.plan && currentPlan(w.plan) === p.id;
           // with a paid plan the reservation uses that plan, so that's the one shown as selected
           const picked = w.hasPlan ? owned : active;
           return (
@@ -140,10 +126,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
                 <span className="text-[22px] text-white">{p.name}</span>
                 <span className="text-sm text-dim">{p.blurb}</span>
               </span>
-              <span className="text-white">
-                <span className="text-4xl font-medium">{inr(cyclePrice(p.id, months))}</span>
-                <span className="text-lg font-light"> / {months === 1 ? "mo" : `${months} mo`}</span>
-              </span>
+              <PlanPrice id={p.id} />
               <ul className="flex flex-col gap-2 text-sm text-soft">
                 {p.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
@@ -178,7 +161,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
                 ? "Confirming your payment…"
                 : w.hasPlan
                   ? "Reserve my spot with my current plan"
-                  : `Pay ${inr(cyclePrice(selected, months))} & join the waitlist`}
+                  : `Pay ${inr(pricing.price(selected).total)} (1 year) & join the waitlist`}
           </button>
         )}
         <p className="text-center text-xs text-[#888]">Secure payment by Razorpay. Cancel renewals anytime from your subscription settings.</p>

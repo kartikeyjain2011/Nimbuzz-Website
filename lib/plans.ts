@@ -1,77 +1,69 @@
-export type PlanId = "basic" | "pro" | "premium" | "ultimate";
+/** Current plans + retired ids that existing subscriptions may still carry. Keep in sync with the API's common/plans.ts. */
+export type PlanId = "standard" | "performance" | "basic" | "pro" | "premium" | "ultimate";
+export type ActivePlanId = "standard" | "performance";
 
-export const durations = [
-  { months: 1, label: "1 Month", discount: 0 },
-  { months: 3, label: "3 Months", discount: 0.05 },
-  { months: 6, label: "6 Months", discount: 0.1 },
-  { months: 12, label: "12 Months", discount: 0.2 },
-] as const;
+/** Billing is yearly only (older subscriptions may still be 1/3/6 months). */
+export type Months = 1 | 3 | 6 | 12;
+export const BILLING_MONTHS = 12 as const;
+export const isMonths = (v: unknown): v is Months => v === 1 || v === 3 || v === 6 || v === 12;
 
-export type Months = (typeof durations)[number]["months"];
+export const GST_RATE = 0.18;
+export const FOUNDING_LIMIT = 2000;
 
 export const plans = [
   {
-    id: "basic",
-    name: "Basic",
+    id: "standard",
+    name: "Standard",
     icon: "famicons_game-controller-outline",
-    blurb: "Jump into cloud gaming with no hardware.",
-    price: 799,
-    features: ["1080p at 60 FPS", "3-hour session length", "Standard queue priority", "10 GB cloud saves"],
-    gpu: "RTX 3060 / 8 GB VRAM",
+    blurb: "Everything you need to stream your library in the cloud.",
+    /** yearly, before GST */
+    price: 3999,
+    regularPrice: 4999,
+    features: ["8GB GPU", "8 vCPU / 32GB RAM", "Standard queue", "100 gaming hours/month"],
+    gpu: "8GB GPU · 8 vCPU · 32GB RAM",
   },
   {
-    id: "pro",
-    name: "Pro",
-    icon: "ep_monitor",
-    blurb: "High frame rates and no queue wait.",
-    price: 1499,
-    features: ["1440p at 120 FPS", "Ray tracing enabled", "No queue priority", "50 GB cloud saves", "5.1 surround sound"],
-    gpu: "RTX 4070 Ti / 16 GB VRAM",
+    id: "performance",
+    name: "Performance",
+    icon: "famicons_hardware-chip-outline",
+    blurb: "Max frame rates, ray tracing and priority access.",
+    price: 7499,
+    regularPrice: 9499,
+    features: ["16GB GPU", "16 vCPU / 64GB RAM", "Priority queue", "100 gaming hours/month", "Up to 240 FPS", "DLSS and Ray Tracing"],
+    gpu: "16GB GPU · 16 vCPU · 64GB RAM",
     recommended: true,
   },
-  {
-    id: "premium",
-    name: "Premium",
-    icon: "famicons_hardware-chip-outline",
-    blurb: "4K at 120 FPS with full path tracing.",
-    price: 2499,
-    features: ["4K at 120 FPS", "Full path tracing and DLSS 3.5", "VIP fast-track access", "250 GB personal NVMe", "Priority support"],
-    gpu: "RTX 4090 / 24 GB VRAM",
-  },
-  {
-    id: "ultimate",
-    name: "Ultimate",
-    icon: "ion_trophy",
-    blurb: "4K at 240 FPS on a dedicated node.",
-    price: 2999,
-    features: ["4K at 240 FPS, 8K preview", "Dedicated bare-metal node", "500 GB personal NVMe", "Dolby Atmos spatial audio", "24/7 dedicated support"],
-    gpu: "RTX 4090 / 24 GB VRAM",
-  },
-] as const satisfies readonly { id: PlanId; name: string; price: number; [k: string]: unknown }[];
+] as const satisfies readonly { id: ActivePlanId; name: string; price: number; regularPrice: number; [k: string]: unknown }[];
 
-export const tier = (id: PlanId) => plans.findIndex((p) => p.id === id);
-export const planById = (id: PlanId) => plans.find((p) => p.id === id)!;
-export const isPlanId = (v: unknown): v is PlanId => plans.some((p) => p.id === v);
-export const isMonths = (v: unknown): v is Months => durations.some((d) => d.months === v);
+export type Plan = (typeof plans)[number];
 
-/** Price charged per billing cycle, in rupees. */
-export const cyclePrice = (id: PlanId, months: Months) => {
-  const d = durations.find((x) => x.months === months)!;
-  return Math.round(planById(id).price * (1 - d.discount) * months);
+/** What a plan unlocks; retired plans map onto the current two (old Pro/Premium/Ultimate ≈ Performance). */
+const RANK: Record<PlanId, number> = { basic: 0, standard: 0, pro: 1, premium: 1, ultimate: 1, performance: 1 };
+export const tier = (id: PlanId) => RANK[id];
+export const currentPlan = (id: PlanId): ActivePlanId => (RANK[id] >= 1 ? "performance" : "standard");
+export const planById = (id: PlanId): Plan => plans.find((p) => p.id === currentPlan(id))!;
+export const isPlanId = (v: unknown): v is ActivePlanId => v === "standard" || v === "performance";
+
+/** Yearly price breakdown in rupees; `total` (with 18% GST) is what Razorpay charges. */
+export function priceOf(id: PlanId, founding = true) {
+  const p = planById(id);
+  const base = founding ? p.price : p.regularPrice;
+  const gst = Math.round(base * GST_RATE * 100) / 100;
+  return { base, gst, total: Math.round(base + gst) };
+}
+
+export const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
+
+/** Minimum plan a game needs. Everything else streams on Standard. */
+const gameTiers: Record<string, ActivePlanId> = {
+  "the-last-of-us-part-i": "performance",
+  "god-of-war-ragnarok": "performance",
+  "cyberpunk-2077": "performance",
+  "black-myth-wukong": "performance",
+  "007-first-light": "performance",
 };
 
-export const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-
-/** Minimum plan a game needs. Everything else streams on Basic. */
-const gameTiers: Record<string, PlanId> = {
-  "the-last-of-us-part-i": "pro",
-  "god-of-war-ragnarok": "pro",
-  "cyberpunk-2077": "pro",
-  "black-myth-wukong": "premium",
-  "007-first-light": "premium",
-};
-
-export const requiredPlan = (slug: string): PlanId => gameTiers[slug] ?? "basic";
+export const requiredPlan = (slug: string): ActivePlanId => gameTiers[slug] ?? "standard";
 
 export type Subscription = {
   subscriptionId: string;

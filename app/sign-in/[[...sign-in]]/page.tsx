@@ -1,7 +1,7 @@
 import { SignIn } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/AuthShell";
-import { inr, plans } from "@/lib/plans";
+import { inr, plans, priceOf } from "@/lib/plans";
 
 export const metadata: Metadata = {
   title: "Sign in — Nimbus",
@@ -19,7 +19,7 @@ export default function SignInPage() {
           {plans.map((p) => (
             <li key={p.id} className="rounded bg-black/40 px-3 py-2 outline outline-1 -outline-offset-1 outline-white/10">
               <span className="block text-white">{p.name}</span>
-              <span className="text-[#888]">from {inr(p.price)}/mo</span>
+              <span className="text-[#888]">{inr(priceOf(p.id).total)}/year incl. GST</span>
             </li>
           ))}
         </ul>

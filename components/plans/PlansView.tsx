@@ -3,9 +3,11 @@
 import { SignOutButton } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { cyclePrice, durations, inr, planById, plans, type Months, type PlanId } from "@/lib/plans";
+import { inr, planById, plans, type PlanId } from "@/lib/plans";
 import { dashIcon } from "@/lib/dashboard";
+import { usePricing } from "../usePricing";
 import { useSubscription } from "../useSubscription";
+import { FoundingBanner, PlanPrice } from "./PlanPrice";
 import { Highlight, Icon, NimbusMark } from "../ui";
 
 const cardBase = "relative flex flex-col overflow-hidden rounded-[24px] p-6 backdrop-blur-[6px] transition-all duration-300 ease-snap";
@@ -27,8 +29,8 @@ export const planCardClass = (picked: boolean) => `${cardBase} ${picked ? cardPi
 export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: PlanId; next?: string }) {
   const s = useSubscription();
   const router = useRouter();
-  const [months, setMonths] = useState<Months>(1);
-  const [selected, setSelected] = useState<PlanId>(initialPlan ?? "pro");
+  const pricing = usePricing();
+  const [selected, setSelected] = useState<PlanId>(initialPlan ?? "performance");
   const paid = s.plan !== null;
 
   useEffect(() => {
@@ -77,23 +79,9 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
         </p>
       )}
 
-      <div role="tablist" aria-label="Billing cycle" className="mx-auto flex flex-wrap justify-center gap-2">
-        {durations.map((d) => (
-          <button
-            key={d.months}
-            type="button"
-            role="tab"
-            aria-selected={months === d.months}
-            onClick={() => setMonths(d.months)}
-            className={`h-10 rounded-full px-4 text-sm transition-colors outline outline-1 -outline-offset-1 ${months === d.months ? "bg-brand text-white outline-brand" : "text-[#d0d0d0] outline-white/20 hover:outline-white/50"}`}
-          >
-            {d.label}
-            {d.discount ? <span className="ml-1.5 text-xs opacity-80">−{d.discount * 100}%</span> : null}
-          </button>
-        ))}
-      </div>
+      <FoundingBanner />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="mx-auto grid w-full max-w-[860px] gap-4 md:grid-cols-2">
         {plans.map((p) => (
           <button
             key={p.id}
@@ -111,10 +99,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
               <span className="text-[22px] text-white">{p.name}</span>
               <span className="text-sm text-dim">{p.blurb}</span>
             </span>
-            <span className="text-white">
-              <span className="text-4xl font-medium">{inr(cyclePrice(p.id, months))}</span>
-              <span className="text-lg font-light"> / {months === 1 ? "mo" : `${months} mo`}</span>
-            </span>
+            <PlanPrice id={p.id} />
             <ul className="flex flex-col gap-2 text-sm text-soft">
               {p.features.map((f) => (
                 <li key={f} className="flex items-center gap-2">
@@ -132,11 +117,11 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
         <button
           type="button"
           disabled={!s.isLoaded || busy || settling || paid}
-          onClick={() => void s.subscribe(selected, months)}
+          onClick={() => void s.subscribe(selected)}
           className="flex h-[50px] w-full items-center justify-center gap-2 rounded-md bg-brand text-base font-bold text-white shadow-glow transition-opacity disabled:opacity-60"
         >
           {(busy || paid) && <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-          {paid ? "Opening your dashboard…" : busy ? "Waiting for payment…" : `Pay ${inr(cyclePrice(selected, months))} for ${planById(selected).name} & start streaming`}
+          {paid ? "Opening your dashboard…" : busy ? "Waiting for payment…" : `Pay ${inr(pricing.price(selected).total)} for ${planById(selected).name} (1 year) & start streaming`}
         </button>
         <p className="text-center text-xs text-[#888]">Secure payment by Razorpay.</p>
       </div>

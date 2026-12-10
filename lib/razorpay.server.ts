@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { clerkClient } from "@clerk/nextjs/server";
-import { cyclePrice, planById, type Months, type PlanId, type Subscription } from "./plans";
+import { BILLING_MONTHS, currentPlan, planById, priceOf, type Months, type PlanId, type Subscription } from "./plans";
 
 const API = "https://api.razorpay.com/v1";
 
@@ -31,9 +31,14 @@ export type RzSubscription = { id: string; plan_id: string; status: string; curr
 
 const planCache = new Map<string, string>();
 
-/** Razorpay plan for a Nimbus plan + billing cycle, created on first use. */
-export async function razorpayPlanId(plan: PlanId, months: Months): Promise<string> {
-  const key = `nimbus-${plan}-${months}m-${cyclePrice(plan, months)}`;
+/**
+ * Yearly Razorpay plan at the founding price (fallback path when the Nimbus API isn't configured — the API counts
+ * founding spots and switches to regular prices; this path can't). Same key format as the API, so plans are shared.
+ */
+export async function razorpayPlanId(plan: PlanId): Promise<string> {
+  const p = priceOf(plan, true);
+  const id = currentPlan(plan);
+  const key = `nimbus-${id}-yearly-founding-${p.total}`;
   const cached = planCache.get(key);
   if (cached) return cached;
 
@@ -47,24 +52,24 @@ export async function razorpayPlanId(plan: PlanId, months: Months): Promise<stri
   const created = await rz<{ id: string }>("/plans", {
     method: "POST",
     body: {
-      period: "monthly",
-      interval: months,
-      item: { name: `Nimbus ${planById(plan).name} · ${months} month${months > 1 ? "s" : ""}`, amount: cyclePrice(plan, months) * 100, currency: "INR" },
-      notes: { key, plan, months: String(months) },
+      period: "yearly",
+      interval: 1,
+      item: { name: `Nimbus ${planById(plan).name} · yearly (founding)`, amount: p.total * 100, currency: "INR", description: `₹${p.base} + 18% GST (₹${p.gst})` },
+      notes: { key, plan: id, founding: "1" },
     },
   });
   planCache.set(key, created.id);
   return created.id;
 }
 
-export const createSubscription = async (plan: PlanId, months: Months, userId: string) =>
+export const createSubscription = async (plan: PlanId, _months: Months, userId: string) =>
   rz<RzSubscription>("/subscriptions", {
     method: "POST",
     body: {
-      plan_id: await razorpayPlanId(plan, months),
-      total_count: Math.ceil(120 / months),
+      plan_id: await razorpayPlanId(plan),
+      total_count: 10, // years
       customer_notify: 1,
-      notes: { userId, plan, months: String(months) },
+      notes: { userId, plan: currentPlan(plan), months: String(BILLING_MONTHS), founding: "1" },
     },
   });
 
@@ -73,10 +78,10 @@ export const fetchSubscription = (id: string) => rz<RzSubscription>(`/subscripti
 export const cancelSubscription = (id: string, atCycleEnd: boolean) =>
   rz<RzSubscription>(`/subscriptions/${id}/cancel`, { method: "POST", body: { cancel_at_cycle_end: atCycleEnd ? 1 : 0 } });
 
-export const changeSubscriptionPlan = async (id: string, plan: PlanId, months: Months) =>
+export const changeSubscriptionPlan = async (id: string, plan: PlanId) =>
   rz<RzSubscription>(`/subscriptions/${id}`, {
     method: "PATCH",
-    body: { plan_id: await razorpayPlanId(plan, months), schedule_change_at: "cycle_end", customer_notify: 1 },
+    body: { plan_id: await razorpayPlanId(plan), schedule_change_at: "cycle_end", customer_notify: 1 },
   });
 
 export function verifySubscriptionSignature(paymentId: string, subscriptionId: string, signature: string) {
@@ -103,7 +108,7 @@ export async function syncSubscription(userId: string): Promise<Subscription | n
   if (!stored) return null;
   const remote = await fetchSubscription(stored.subscriptionId);
   const next: Subscription = { ...stored, status: remote.status, currentEnd: remote.current_end ?? stored.currentEnd };
-  if (stored.pendingPlan && remote.plan_id === (await razorpayPlanId(stored.pendingPlan, stored.months))) {
+  if (stored.pendingPlan && remote.plan_id === (await razorpayPlanId(stored.pendingPlan))) {
     next.plan = stored.pendingPlan;
     delete next.pendingPlan;
   }

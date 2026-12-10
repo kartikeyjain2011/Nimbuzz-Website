@@ -2,7 +2,7 @@
 
 import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
-import { activePlan, planById, type Months, type PlanId, type Subscription } from "@/lib/plans";
+import { activePlan, BILLING_MONTHS, planById, type PlanId, type Subscription } from "@/lib/plans";
 
 export type RazorpayResponse = { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string };
 type RazorpayInstance = { open: () => void; on: (event: string, cb: (r: { error?: { description?: string; metadata?: { payment_id?: string } } }) => void) => void };
@@ -64,10 +64,11 @@ export function useSubscription() {
     [user],
   );
 
-  const subscribe = (target: PlanId, months: Months) =>
+  const subscribe = (target: PlanId) =>
     run(target, async () => {
+      const months = BILLING_MONTHS;
       await loadCheckout();
-      const order = await post<{ subscriptionId: string; key: string; prefill: Record<string, string | undefined> }>("/api/subscription/checkout", { plan: target, months });
+      const order = await post<{ subscriptionId: string; key: string; prefill: Record<string, string | undefined>; founding?: boolean }>("/api/subscription/checkout", { plan: target, months });
       // Razorpay keeps checkout open after a failed attempt and offers "Try again", so only the modal closing ends this
       let lastFailure: string | undefined;
       await new Promise<void>((resolve, reject) => {
@@ -75,7 +76,7 @@ export function useSubscription() {
           key: order.key,
           subscription_id: order.subscriptionId,
           name: "Nimbus",
-          description: `${planById(target).name} plan · ${months} month${months > 1 ? "s" : ""}`,
+          description: `${planById(target).name} plan · yearly${order.founding ? " · founding price" : ""} (incl. 18% GST)`,
           prefill: order.prefill,
           theme: { color: "#16A34A", backdrop_color: "#000000" },
           handler: (r: RazorpayResponse) => post("/api/subscription/verify", r).then(() => resolve(), reject),

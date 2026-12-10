@@ -2,7 +2,7 @@
 
 import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
-import { activePlan, planById, type Months, type PlanId, type Subscription } from "@/lib/plans";
+import { activePlan, BILLING_MONTHS, planById, type PlanId, type Subscription } from "@/lib/plans";
 import { loadCheckout, post, type RazorpayResponse } from "../useSubscription";
 
 export type WaitlistEntry = {
@@ -59,7 +59,7 @@ export function useWaitlist() {
     };
   }, [isSignedIn]);
 
-  const reportFailure = (reason: string, plan: PlanId, months: Months, subscriptionId?: string, paymentId?: string) =>
+  const reportFailure = (reason: string, plan: PlanId, months: number, subscriptionId?: string, paymentId?: string) =>
     post<WaitlistEntry>("/api/waitlist/failed", { reason, plan, months, subscriptionId, paymentId }).catch(() => null);
 
   /** Charge still settling after checkout → poll the reservation for a bit (the webhook finishes it). */
@@ -72,7 +72,8 @@ export function useWaitlist() {
     return null;
   };
 
-  const join = async (plan: PlanId, months: Months, turnstileToken?: string | null) => {
+  const join = async (plan: PlanId, turnstileToken?: string | null) => {
+    const months = BILLING_MONTHS;
     setState({ kind: "paying", plan });
     try {
       if (hasPlan) {
@@ -92,7 +93,7 @@ export function useWaitlist() {
           key: order.key,
           subscription_id: order.subscriptionId,
           name: "Nimbus",
-          description: `Waitlist · ${planById(plan).name} plan · ${months} month${months > 1 ? "s" : ""}`,
+          description: `Waitlist · ${planById(plan).name} plan · yearly (incl. 18% GST)`,
           prefill: order.prefill,
           theme: { color: "#16A34A", backdrop_color: "#000000" },
           handler: (r: RazorpayResponse) => resolve(r),
