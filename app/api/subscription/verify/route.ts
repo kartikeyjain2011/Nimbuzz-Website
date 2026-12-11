@@ -10,9 +10,12 @@ export async function POST(req: Request) {
   if (!userId) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
-  const { razorpay_payment_id: paymentId, razorpay_subscription_id: subscriptionId, razorpay_signature: signature } = body ?? {};
+  const { razorpay_payment_id: paymentId, razorpay_order_id: orderId, razorpay_subscription_id: subscriptionId, razorpay_signature: signature } = body ?? {};
   if (backendSubscriptions) {
-    return forward("/verify", { method: "POST", body: { razorpay_payment_id: paymentId, razorpay_subscription_id: subscriptionId, razorpay_signature: signature } });
+    return forward("/verify", {
+      method: "POST",
+      body: { razorpay_payment_id: paymentId, razorpay_signature: signature, ...(orderId ? { razorpay_order_id: orderId } : { razorpay_subscription_id: subscriptionId }) },
+    });
   }
   if (!paymentId || !subscriptionId || !signature || !verifySubscriptionSignature(paymentId, subscriptionId, signature)) {
     return NextResponse.json({ error: "Payment verification failed" }, { status: 400 });

@@ -164,7 +164,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
                   : `Pay ${inr(pricing.price(selected).total)} (1 year) & join the waitlist`}
           </button>
         )}
-        <p className="text-center text-xs text-[#888]">Secure payment by Razorpay. Cancel renewals anytime from your subscription settings.</p>
+        <p className="text-center text-xs text-[#888]">Secure one-time payment by Razorpay · nothing renews automatically.</p>
       </div>
     </div>
   );

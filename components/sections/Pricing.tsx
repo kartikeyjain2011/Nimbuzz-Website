@@ -56,7 +56,7 @@ export function Pricing() {
       <SectionHeading
         eyebrow="05 / FOUNDING MEMBERSHIP"
         title={<>Power that fits your <Highlight>play.</Highlight></>}
-        aside={<span className="rounded-full bg-white/[0.04] px-4 py-2 text-sm text-[#d0d0d0] outline outline-1 -outline-offset-1 outline-white/20">Billed yearly · incl. 18% GST</span>}
+        aside={<span className="rounded-full bg-white/[0.04] px-4 py-2 text-sm text-[#d0d0d0] outline outline-1 -outline-offset-1 outline-white/20">One-time payment · 1 year · incl. 18% GST</span>}
       />
       <FoundingBanner />
 

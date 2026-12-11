@@ -67,7 +67,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
         <h1 className="text-4xl leading-tight font-medium text-white md:text-6xl">
           Choose your <Highlight>plan.</Highlight>
         </h1>
-        <p className="text-lg text-dim">Your dashboard unlocks as soon as the payment goes through. Cancel renewals anytime.</p>
+        <p className="text-lg text-dim">One-time payment for a full year — no subscription, nothing renews.</p>
       </div>
 
       {(s.error || settling) && (

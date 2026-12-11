@@ -4,6 +4,7 @@ import { Show, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { useState } from "react";
 import { NimbusMark } from "../ui";
+import { useWaitlisted } from "../waitlist/useWaitlisted";
 
 const links = [
   { label: "Discover Games", href: "/#discover" },
@@ -18,6 +19,7 @@ const primaryBtn =
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
+  const waitlisted = useWaitlisted();
 
   return (
     <header className="fixed inset-x-0 top-4 z-50 px-4 md:top-10">
@@ -46,9 +48,11 @@ export function Navbar() {
           <Show when="signed-in">
             <UserButton />
           </Show>
-          <Link href="/waitlist" className={primaryBtn}>
-            Join the Waitlist
-          </Link>
+          {!waitlisted && (
+            <Link href="/waitlist" className={primaryBtn}>
+              Join the Waitlist
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-4 lg:hidden">
@@ -79,11 +83,13 @@ export function Navbar() {
               </a>
             </li>
           ))}
-          <li className="pt-2 md:hidden">
-            <Link href="/waitlist" onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
-              Join the Waitlist
-            </Link>
-          </li>
+          {!waitlisted && (
+            <li className="pt-2 md:hidden">
+              <Link href="/waitlist" onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
+                Join the Waitlist
+              </Link>
+            </li>
+          )}
         </ul>
       </div>
     </header>

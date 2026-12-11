@@ -3,7 +3,7 @@
 import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
 import { activePlan, BILLING_MONTHS, planById, type PlanId, type Subscription } from "@/lib/plans";
-import { loadCheckout, post, type RazorpayResponse } from "../useSubscription";
+import { loadCheckout, post, type CheckoutOrder, type RazorpayResponse } from "../useSubscription";
 
 export type WaitlistEntry = {
   position: number;
@@ -22,7 +22,7 @@ async function fetchWaitlist() {
   return res?.ok ? ((await res.json()) as { entry: WaitlistEntry | null; reserved: number }) : null;
 }
 
-type Order = { subscriptionId: string; key: string; prefill: Record<string, string | undefined> };
+type Order = CheckoutOrder;
 
 export type JoinState = { kind: "idle" } | { kind: "paying"; plan: PlanId } | { kind: "confirming" } | { kind: "failed"; message: string };
 
@@ -60,7 +60,7 @@ export function useWaitlist() {
   }, [isSignedIn]);
 
   const reportFailure = (reason: string, plan: PlanId, months: number, subscriptionId?: string, paymentId?: string) =>
-    post<WaitlistEntry>("/api/waitlist/failed", { reason, plan, months, subscriptionId, paymentId }).catch(() => null);
+    post<WaitlistEntry>("/api/waitlist/failed", { reason, plan, months, orderId: subscriptionId, paymentId }).catch(() => null);
 
   /** Charge still settling after checkout → poll the reservation for a bit (the webhook finishes it). */
   const awaitReservation = async () => {
@@ -91,9 +91,11 @@ export function useWaitlist() {
       const response = await new Promise<RazorpayResponse | null>((resolve) => {
         const rzp = new window.Razorpay!({
           key: order.key,
-          subscription_id: order.subscriptionId,
+          order_id: order.orderId, // one-time payment, nothing renews
+          amount: order.amount,
+          currency: order.currency ?? "INR",
           name: "Nimbus",
-          description: `Waitlist · ${planById(plan).name} plan · yearly (incl. 18% GST)`,
+          description: `Waitlist · ${planById(plan).name} plan · 1 year, one-time payment (incl. 18% GST)`,
           prefill: order.prefill,
           theme: { color: "#16A34A", backdrop_color: "#000000" },
           handler: (r: RazorpayResponse) => resolve(r),
@@ -103,7 +105,7 @@ export function useWaitlist() {
         rzp.on("payment.failed", (r) => {
           lastPaymentId = r.error?.metadata?.payment_id;
           lastError = r.error?.description ?? "Payment failed";
-          void reportFailure(lastError, plan, months, order.subscriptionId, lastPaymentId);
+          void reportFailure(lastError, plan, months, order.orderId, lastPaymentId);
         });
         rzp.open();
       });
@@ -115,7 +117,7 @@ export function useWaitlist() {
 
       setState({ kind: "confirming" });
       const verified = await post<{ waitlist: WaitlistEntry | null }>("/api/subscription/verify", response).catch(async (e: Error) => {
-        await reportFailure(e.message, plan, months, response.razorpay_subscription_id, response.razorpay_payment_id);
+        await reportFailure(e.message, plan, months, response.razorpay_order_id, response.razorpay_payment_id);
         throw e;
       });
       await user?.reload();

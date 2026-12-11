@@ -4,7 +4,19 @@ import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
 import { activePlan, BILLING_MONTHS, planById, type PlanId, type Subscription } from "@/lib/plans";
 
-export type RazorpayResponse = { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string };
+/** Razorpay checkout success: one-time purchases carry razorpay_order_id. */
+export type RazorpayResponse = { razorpay_payment_id: string; razorpay_order_id?: string; razorpay_subscription_id?: string; razorpay_signature: string };
+
+/** POST /api/subscription/checkout → a one-time Razorpay Order for one year of access. */
+export type CheckoutOrder = {
+  orderId: string;
+  amount: number; // paise
+  currency?: string;
+  key: string;
+  prefill: Record<string, string | undefined>;
+  founding?: boolean;
+  upgradeFrom?: string | null;
+};
 type RazorpayInstance = { open: () => void; on: (event: string, cb: (r: { error?: { description?: string; metadata?: { payment_id?: string } } }) => void) => void };
 declare global {
   interface Window {
@@ -68,15 +80,20 @@ export function useSubscription() {
     run(target, async () => {
       const months = BILLING_MONTHS;
       await loadCheckout();
-      const order = await post<{ subscriptionId: string; key: string; prefill: Record<string, string | undefined>; founding?: boolean }>("/api/subscription/checkout", { plan: target, months });
+      const order = await post<CheckoutOrder>("/api/subscription/checkout", { plan: target, months });
       // Razorpay keeps checkout open after a failed attempt and offers "Try again", so only the modal closing ends this
       let lastFailure: string | undefined;
       await new Promise<void>((resolve, reject) => {
         const rzp = new window.Razorpay!({
           key: order.key,
-          subscription_id: order.subscriptionId,
+          // one-time payment (Razorpay Order) — no mandate, nothing renews
+          order_id: order.orderId,
+          amount: order.amount,
+          currency: order.currency ?? "INR",
           name: "Nimbus",
-          description: `${planById(target).name} plan · yearly${order.founding ? " · founding price" : ""} (incl. 18% GST)`,
+          description: order.upgradeFrom
+            ? `Upgrade to ${planById(target).name} (price difference, incl. 18% GST)`
+            : `${planById(target).name} plan · 1 year, one-time payment${order.founding ? " · founding price" : ""} (incl. 18% GST)`,
           prefill: order.prefill,
           theme: { color: "#16A34A", backdrop_color: "#000000" },
           handler: (r: RazorpayResponse) => post("/api/subscription/verify", r).then(() => resolve(), reject),
@@ -84,7 +101,7 @@ export function useSubscription() {
         });
         rzp.on("payment.failed", (r) => {
           lastFailure = r.error?.description ?? "Payment failed";
-          void post("/api/subscription/failed", { reason: lastFailure, plan: target, months, subscriptionId: order.subscriptionId, paymentId: r.error?.metadata?.payment_id }).catch(() => {});
+          void post("/api/subscription/failed", { reason: lastFailure, plan: target, months, orderId: order.orderId, paymentId: r.error?.metadata?.payment_id }).catch(() => {});
         });
         rzp.open();
       });

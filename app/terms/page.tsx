@@ -41,15 +41,17 @@ export default function TermsPage() {
         <h2>3. Plans, pricing and billing</h2>
         <ul>
           <li>
-            Plans are billed <strong>yearly in advance</strong>. Prices are shown in Indian Rupees and <strong>include 18% GST</strong>, which is listed separately on your invoice.
+            Plans are a <strong>one-time payment for one year of access</strong> (365 days from the date of payment). They are <strong>not subscriptions</strong>: nothing renews,
+            and you will never be charged again automatically.
           </li>
           <li>
-            <strong>Founding membership</strong>: the first 2,000 paying customers get the founding price for their first year. Renewals are charged at the regular price shown on
-            the website at the time you subscribe.
+            Prices are shown in Indian Rupees and <strong>include 18% GST</strong>, which is listed separately on your receipt.
           </li>
-          <li>Subscriptions renew automatically each year using the payment method you authorised through Razorpay, until you cancel.</li>
-          <li>We may change prices for future renewals with at least 30 days&apos; email notice. Changes never affect a year you have already paid for.</li>
-          <li>If a renewal payment fails we will retry it and email you; access may be paused until the payment succeeds.</li>
+          <li>
+            <strong>Founding membership</strong>: the first 2,000 paying customers pay the founding price. After that, the regular price shown on the website applies.
+          </li>
+          <li>Upgrading from Standard to Performance during your year costs only the difference between the two plan prices; your end date stays the same.</li>
+          <li>When your year ends, access stops. These plans are a limited offer and may not be available to buy again; any future plans will be offered separately.</li>
         </ul>
       </section>
 

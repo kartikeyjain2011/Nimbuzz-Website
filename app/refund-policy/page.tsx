@@ -15,11 +15,10 @@ export default function RefundPolicyPage() {
       intro={<>This policy applies to all Nimbus plans purchased on {COMPANY.site} and paid through Razorpay.</>}
     >
       <section>
-        <h2>1. Cancelling your subscription</h2>
+        <h2>1. One-time payment — nothing to cancel</h2>
         <p>
-          You can cancel anytime from <strong>Dashboard → Subscription → Cancel subscription</strong>, or by emailing <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> from your
-          registered address. Cancelling stops the next yearly renewal. You keep full access until the end of the year you have already paid for, and you will receive a confirmation
-          email.
+          Nimbus plans are a <strong>one-time payment for one year of access</strong>. They do not renew and no mandate is set up, so there is nothing to cancel: your access simply ends
+          365 days after your payment and you will not be charged again. If you want your money back, see the refund rules below.
         </p>
       </section>
 
@@ -40,10 +39,10 @@ export default function RefundPolicyPage() {
       </section>
 
       <section>
-        <h2>4. Renewals</h2>
+        <h2>4. Upgrades</h2>
         <p>
-          We email you before each yearly renewal. If you forgot to cancel, you can request a refund of a renewal within <strong>7 days of the renewal charge</strong>, provided you have
-          not used the service since it renewed.
+          If you upgrade from Standard to Performance you pay only the price difference. An upgrade can be refunded within 7 days of the upgrade payment if you have not used
+          Performance-only features since; you then return to Standard until your original end date.
         </p>
       </section>
 

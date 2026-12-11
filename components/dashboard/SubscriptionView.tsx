@@ -18,6 +18,24 @@ function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
   if (!s.subscription || !s.plan) return null;
   const { subscription: sub } = s;
   const end = fmtDate(sub.currentEnd);
+  const oneTime = sub.subscriptionId.startsWith("order_");
+  if (oneTime) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0E0E0E]/90 p-4 outline outline-1 -outline-offset-1 outline-brand/40 backdrop-blur sm:p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 items-center justify-center rounded-full bg-brand shadow-glow">
+            <Icon name={dashIcon(planById(s.plan).icon)} className="size-6 text-white" />
+          </span>
+          <div>
+            <p className="text-base font-bold text-white">
+              {planById(s.plan).name} plan <span className="ml-1 rounded bg-brand/15 px-1.5 py-0.5 text-[10px] font-medium text-brand uppercase">Active</span>
+            </p>
+            <p className="text-xs text-[#9AA29C]">Valid until {end ?? "one year from purchase"} · one-time purchase, nothing renews or is charged again.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0E0E0E]/90 p-4 outline outline-1 -outline-offset-1 outline-brand/40 backdrop-blur sm:p-5">
@@ -81,7 +99,7 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
         <Reveal step="first" className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <h1 className="text-2xl font-medium text-white sm:text-[30px]">Your gaming, your plan.</h1>
-            <span className="rounded-full bg-white/[0.04] px-4 py-1.5 text-sm text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/15">Billed yearly · prices include 18% GST</span>
+            <span className="rounded-full bg-white/[0.04] px-4 py-1.5 text-sm text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/15">One-time payment · 1 year · prices include 18% GST</span>
           </div>
           <p className="text-base text-[#D0D0D0]">Two plans, one simple yearly price.</p>
         </Reveal>
@@ -108,13 +126,20 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
                 const isCurrent = t === currentTier;
                 const isPending = s.subscription?.pendingPlan === p.id;
                 const isSelected = isCurrent || (!s.plan && highlight === p.id);
-                const action = !s.plan ? "subscribe" : t > currentTier ? "upgrade" : t < currentTier ? "downgrade" : "current";
+                const oneTime = !!s.subscription?.subscriptionId.startsWith("order_");
+                // one-time plans: a lower plan is already covered, so there's no downgrade to schedule
+                const action = !s.plan ? "subscribe" : t > currentTier ? "upgrade" : t < currentTier ? (oneTime ? "current" : "downgrade") : "current";
                 const label =
                   s.busy === p.id
                     ? action === "downgrade"
                       ? "Scheduling…"
                       : "Opening checkout…"
-                    : { subscribe: `Select ${p.name}`, upgrade: `Upgrade to ${p.name}`, downgrade: isPending ? "Downgrade scheduled" : `Downgrade to ${p.name}`, current: "✓ Current plan" }[action];
+                    : {
+                        subscribe: `Buy ${p.name} · 1 year`,
+                        upgrade: oneTime ? `Upgrade to ${p.name} · pay the difference` : `Upgrade to ${p.name}`,
+                        downgrade: isPending ? "Downgrade scheduled" : `Downgrade to ${p.name}`,
+                        current: t < currentTier ? "Included in your plan" : "✓ Current plan",
+                      }[action];
                 const onClick = () => {
                   if (action === "subscribe" || action === "upgrade") void s.subscribe(p.id);
                   else if (action === "downgrade" && !isPending) void s.downgrade(p.id);

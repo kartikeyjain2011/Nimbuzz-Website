@@ -12,11 +12,14 @@ export function PlanPrice({ id, size = "md" }: { id: PlanId; size?: "md" | "lg" 
     <span className="flex flex-col gap-1 text-white">
       <span>
         <span className={`${size === "lg" ? "text-[44px] leading-none" : "text-4xl"} font-medium`}>{inr(p.base)}</span>
-        <span className="text-lg font-light">/year</span>
+        <span className="text-lg font-light"> for 1 year</span>
       </span>
       <span className="text-xs text-[#9a9a9a]">+ 18% GST ({inr(p.gst)})</span>
-      <span className="text-lg font-semibold text-brand">{inr(p.total)}/year</span>
-      {founding.active && <span className="text-xs text-[#888]">Founding price for the first year · {inr(r.total)}/year after</span>}
+      <span className="text-lg font-semibold text-brand">{inr(p.total)} one-time</span>
+      <span className="text-xs text-[#888]">
+        One-time payment · 1 year of access · no auto-renewal
+        {founding.active && <> · regular price {inr(r.total)}</>}
+      </span>
     </span>
   );
 }
