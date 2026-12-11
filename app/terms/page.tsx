@@ -68,7 +68,7 @@ export default function TermsPage() {
         <h2>5. Waitlist and early access</h2>
         <p>
           Before full launch, buying a plan reserves a numbered spot on the Nimbus waitlist. Access opens in order of approval, and we will email you when your spot is approved. Your
-          paid year begins on the date of payment. If you would rather not wait, you can cancel under our{" "}
+          paid year begins on the date of payment. Waiting for your spot to open does not make a payment refundable — see our{" "}
           <Link href="/refund-policy">Cancellation &amp; Refund Policy</Link>.
         </p>
       </section>
@@ -113,8 +113,8 @@ export default function TermsPage() {
       <section>
         <h2>10. Ending your account</h2>
         <p>
-          You can cancel your subscription or ask us to delete your account at any time. We may end or suspend the service with notice, or immediately for breaches of these terms.
-          Refunds are handled under our <Link href="/refund-policy">Cancellation &amp; Refund Policy</Link>.
+          You can ask us to delete your account at any time. We may end or suspend the service with notice, or immediately for breaches of these terms. All payments are
+          non-refundable, as set out in our <Link href="/refund-policy">Cancellation &amp; Refund Policy</Link>.
         </p>
       </section>
 

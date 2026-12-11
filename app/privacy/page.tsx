@@ -47,7 +47,7 @@ export default function PrivacyPage() {
         <h2>2. How we use your data</h2>
         <ul>
           <li>To create and secure your account and sign you in.</li>
-          <li>To process payments, renewals, GST invoices, cancellations and refunds.</li>
+          <li>To process payments, GST receipts and any failed or duplicate payment reversals.</li>
           <li>To reserve and manage your waitlist spot and give you access when it opens.</li>
           <li>To start cloud gaming sessions, stream games to your device and track the gaming hours included in your plan.</li>
           <li>To send transactional emails — receipts, payment failures, waitlist confirmations and important service notices.</li>

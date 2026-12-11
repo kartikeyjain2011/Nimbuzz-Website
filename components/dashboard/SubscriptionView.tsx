@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dashIcon } from "@/lib/dashboard";
@@ -227,7 +228,11 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
         </Reveal>
 
         <p className="text-center text-sm leading-snug text-[#D0D0D0] sm:text-xl">
-          All prices in INR and inclusive of GST. Cancel any time. Refunds are issued as Nimbus gift card credit, as set out in our refund policy
+          All prices in INR and inclusive of GST. One-time payment for 1 year — nothing renews. All sales are final, as set out in our{" "}
+          <Link href="/refund-policy" className="text-brand hover:underline">
+            refund policy
+          </Link>
+          .
         </p>
       </div>
     </div>
