@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "media.rawg.io" },
     ],
   },
+  // browsers and crawlers that ask for /favicon.ico directly get the Nimbus logo icon
+  async rewrites() {
+    return [{ source: "/favicon.ico", destination: "/icon.svg" }];
+  },
 };
 
 export default nextConfig;

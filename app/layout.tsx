@@ -9,6 +9,8 @@ import "./globals.css";
 
 /** Google Tag Manager container (analytics). Override per environment with NEXT_PUBLIC_GTM_ID; set it empty to disable. */
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? "GTM-58B5HRK8";
+/** Microsoft Clarity project (session recordings / heatmaps). Override with NEXT_PUBLIC_CLARITY_ID; empty disables. */
+const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID ?? "zrdz350lgl";
 
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
@@ -62,6 +64,15 @@ window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});`}
               <iframe src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" />
             </noscript>
           </>
+        )}
+        {CLARITY_ID && (
+          <Script id="ms-clarity" strategy="afterInteractive">
+            {`(function(c,l,a,r,i,t,y){
+c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+})(window, document, "clarity", "script", ${JSON.stringify(CLARITY_ID)});`}
+          </Script>
         )}
         <ClerkProvider appearance={clerkAppearance}>
           <RawgArtProvider art={art} feed={feed}>
