@@ -1,6 +1,7 @@
 import { scenes } from "@/lib/media";
 import { Reveal } from "../Reveal";
 import { Button, Highlight, Photo } from "../ui";
+import { waitlistGate } from "@/lib/planGate";
 
 export function Cta() {
   return (
@@ -25,7 +26,7 @@ export function Cta() {
           </p>
         </Reveal>
         <Reveal step="third">
-          <Button variant="ghost" arrow href="/dashboard" className="h-11 px-4 md:h-[50px] md:w-[182px]">Start Playing</Button>
+          <Button variant="ghost" arrow href={waitlistGate ? "/waitlist" : "/dashboard"} className="h-11 px-4 md:h-[50px] md:w-[182px]">{waitlistGate ? "Join the Waitlist" : "Start Playing"}</Button>
         </Reveal>
       </div>
     </section>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "../ui";
+import { clock, hm, useUsage } from "../useUsage";
 import { useRigStream, type RigStatus } from "./useRigStream";
 import { StreamSettings, defaultStreamSettings, resolutionOptions, type StreamSettingsValue } from "./StreamSettings";
 
@@ -85,7 +86,14 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   const videoRef = useRef<HTMLVideoElement>(null);
   const router = useRouter();
   const rig = useRigStream(sessionId, videoRef);
-  const card = statusCopy[rig.status];
+  const usage = useUsage();
+  const mine = usage?.active && usage.active.sessionId === sessionId ? usage.active : null;
+  // the API ended this session because the month's hours ran out (it's no longer the active one and nothing is left)
+  const outOfHours = rig.live && !!usage && !mine && usage.liveRemaining <= 0 && rig.status !== "ended" && rig.status !== "failed";
+  const lowWarning = mine && usage && usage.liveRemaining > 0 && usage.liveRemaining <= 30 * 60 ? usage.liveRemaining : null;
+  const card = outOfHours
+    ? { title: "Monthly gaming hours used up", body: `This session ended because your ${Math.round((usage?.limitSeconds ?? 0) / 3600)} hours for this month are used. They reset on ${new Date(usage!.resetsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}.` }
+    : statusCopy[rig.status];
   const leave = useCallback(async () => {
     await rig.end();
     router.push(exitHref);
@@ -182,6 +190,11 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
         className={`absolute inset-0 size-full object-cover outline-none transition-opacity duration-700 ${rig.status === "streaming" || !rig.live ? "opacity-100" : "opacity-0"}`}
         aria-label={`${title} game stream`}
       />
+      {lowWarning !== null && !card && (
+        <div role="status" className="absolute top-[72px] left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/70 px-4 py-1.5 text-xs text-[#facc15] outline outline-1 -outline-offset-1 outline-[#facc15]/40 backdrop-blur">
+          {lowWarning <= 5 * 60 ? "Less than 5 minutes" : lowWarning <= 10 * 60 ? "Less than 10 minutes" : "Less than 30 minutes"} of gaming time left this month — save your game
+        </div>
+      )}
       {card && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="w-full max-w-[380px] animate-[preview-in_400ms_cubic-bezier(0.16,1,0.3,1)_both] rounded-md bg-white/[0.04] p-6 text-center outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-xl">
@@ -193,7 +206,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
             {rig.detail && <p className="mt-2 font-mono text-[11px] break-all text-[#888]">{rig.detail}</p>}
             {rig.session?.vmName && <p className="mt-1 text-[11px] text-[#888]">Rig: {rig.session.vmName} · {rig.session.region.name}</p>}
             <button type="button" onClick={leave} className="mt-4 h-8 w-full rounded-md bg-[#ED0C0C] text-xs font-bold text-white">
-              {rig.status === "ended" ? "Back to game" : "Leave & shut down rig"}
+              {rig.status === "ended" || outOfHours ? "Back to game" : "Leave & shut down rig"}
             </button>
           </div>
         </div>
@@ -218,7 +231,17 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
           </Link>
           <div className="flex items-center gap-3 sm:gap-6">
             {logo ? <Image src={logo} alt={title} width={110} height={43} className="hidden h-[43px] w-auto object-contain sm:block" /> : <span className="hidden text-sm sm:block">{title}</span>}
-            <span className="flex h-8 items-center rounded-md bg-white/[0.03] px-3.5 text-xs tabular-nums outline outline-1 -outline-offset-1 outline-white/10">
+            {mine && usage && (
+              <span
+                title="Connected time this session · gaming hours left this month"
+                className={`flex h-8 items-center gap-2 rounded-md px-3.5 text-xs tabular-nums outline outline-1 -outline-offset-1 ${lowWarning ? "bg-[#facc15]/10 text-[#facc15] outline-[#facc15]/40" : "bg-white/[0.03] outline-white/10"}`}
+              >
+                <span className="font-mono">{clock(usage.liveElapsed)}</span>
+                <span className="text-[#888]">·</span>
+                <span>{hm(usage.liveRemaining)} left</span>
+              </span>
+            )}
+            <span className="hidden h-8 items-center rounded-md bg-white/[0.03] px-3.5 text-xs tabular-nums outline outline-1 -outline-offset-1 outline-white/10 sm:flex">
               <span className="mr-2 size-1.5 animate-pulse rounded-full bg-brand" />
               {stats.ping} ms · {Math.round(stats.fps)} FPS · {resolution.value === "2160" ? "4K" : `${resolution.value}P`}
             </span>

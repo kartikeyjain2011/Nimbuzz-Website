@@ -36,6 +36,9 @@ const toSubscription = (r: Row | null): Subscription | null =>
  */
 export const forward = (path: string, init: { method?: string; body?: unknown } = {}, wrap = true) => call(`/v1/subscription${path}`, init, wrap);
 
+/** Any authenticated API path (e.g. /v1/usage), passed through as-is. */
+export const forwardApi = (path: string, init: { method?: string; body?: unknown } = {}) => call(path, init, false);
+
 /** Waitlist endpoints (/v1/waitlist/*), passed through as-is. */
 export const forwardWaitlist = (path: string, init: { method?: string; body?: unknown } = {}) => call(`/v1/waitlist${path}`, init, false);
 

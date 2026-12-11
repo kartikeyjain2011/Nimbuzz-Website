@@ -1,10 +1,12 @@
 import Image from "next/image";
+import Link from "next/link";
 import { logos } from "@/lib/media";
 import { Icon, NimbusMark } from "../ui";
 
 const columns = [
-  { title: "EXPLORE", links: [["Discover games", "#discover"], ["How it works", "#how-it-works"], ["Supported devices", "#play-anywhere"]] },
-  { title: "NIMBUS", links: [["Help center", "#"], ["Contact", "#"], ["Community", "#"]] },
+  { title: "EXPLORE", links: [["Discover games", "/#discover"], ["How it works", "/#how-it-works"], ["Supported devices", "/#play-anywhere"], ["Pricing", "/#pricing"]] },
+  { title: "NIMBUS", links: [["Help center", "/contact#help"], ["Contact", "/contact"], ["Join the waitlist", "/waitlist"]] },
+  { title: "LEGAL", links: [["Privacy policy", "/privacy"], ["Terms of service", "/terms"], ["Cancellation & refunds", "/refund-policy"]] },
 ];
 
 const Dot = () => <span className="text-xs text-muted">·</span>;
@@ -45,10 +47,10 @@ export function Footer() {
 
         <div className="flex flex-col justify-between gap-12 py-10 md:flex-row md:items-start">
           <div className="flex max-w-[300px] flex-col gap-3">
-            <a href="#" className="flex items-center gap-3">
+            <Link href="/" className="flex items-center gap-3">
               <NimbusMark variant="footer" className="h-[35px] w-[52px] md:h-[46px] md:w-[69px]" />
               <span className="text-[22px] font-bold tracking-[0.3em] text-white md:text-[29.75px]">NIMBUS</span>
-            </a>
+            </Link>
             <p className="text-[13px] text-muted">Lemonade Digital Media Technology Private Limited</p>
             <address className="mt-5 flex flex-col gap-1.5 text-[13px] text-muted not-italic">
               <span>91 Spring Board, Jhandewalan, Delhi‑110055</span>
@@ -57,12 +59,12 @@ export function Footer() {
             </address>
           </div>
 
-          <div className="flex justify-center gap-16 md:justify-start md:gap-[100px]">
+          <div className="flex flex-wrap justify-center gap-x-12 gap-y-8 md:justify-start md:gap-[80px]">
             {columns.map((col) => (
               <nav key={col.title} className="flex flex-col gap-4">
                 <p className="font-mono text-base text-brand">{col.title}</p>
                 {col.links.map(([label, href]) => (
-                  <a key={label} href={href} className="text-base text-muted transition-colors hover:text-white">{label}</a>
+                  <Link key={label} href={href} className="text-base text-muted transition-colors hover:text-white">{label}</Link>
                 ))}
               </nav>
             ))}
@@ -73,7 +75,8 @@ export function Footer() {
           <span>© 2026 Nimbus. All rights reserved.</span>
           <span>CIN U72900DL2021PTC388171 · GSTIN 07AAECL7835P1ZT</span>
           <span>
-            <a href="#" className="hover:text-white">Privacy policy</a> / <a href="#" className="hover:text-white">Terms of service</a>
+            <Link href="/privacy" className="hover:text-white">Privacy policy</Link> / <Link href="/terms" className="hover:text-white">Terms of service</Link> /{" "}
+            <Link href="/refund-policy" className="hover:text-white">Refunds</Link>
           </span>
         </div>
 

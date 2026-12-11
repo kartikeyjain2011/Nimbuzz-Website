@@ -87,11 +87,13 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
       <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-black p-4">
         <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover opacity-50" />
         <section className="relative w-full max-w-[381px] rounded-md bg-white/[0.03] p-6 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-xl">
-          <h1 className="text-xl text-white">{needsPlan ? "A plan is needed to play" : "Couldn't join the queue"}</h1>
+          <h1 className="text-xl text-white">
+            {needsPlan ? "A plan is needed to play" : live.error.code === "HOURS_EXHAUSTED" ? "You're out of gaming hours this month" : live.error.code === "ALREADY_PLAYING" ? "You're already playing" : "Couldn't join the queue"}
+          </h1>
           <p className="mt-2 text-sm text-[#D0D0D0]">{live.error.message}</p>
           <div className="mt-4 flex gap-2">
             {needsPlan && (
-              <Link href={`/dashboard/subscription?plan=${live.error.requiredPlan ?? "basic"}&game=${encodeURIComponent(title)}`} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+              <Link href={`/dashboard/subscription?plan=${live.error.requiredPlan ?? "standard"}&game=${encodeURIComponent(title)}`} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
                 See plans
               </Link>
             )}

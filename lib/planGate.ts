@@ -7,15 +7,25 @@ export const needsPlan = (pathname: string) => pathname.startsWith("/dashboard")
 
 export const choosePlanHref = "/plans";
 
-/** Pre-launch: with NEXT_PUBLIC_WAITLIST_GATE=true, a paid plan isn't enough — an admin must approve the waitlist spot. */
+/**
+ * Pre-launch: with NEXT_PUBLIC_WAITLIST_GATE=true, paying reserves a waitlist spot instead of opening the dashboard.
+ * Nobody gets the dashboard (or play) until an admin approves their spot.
+ */
 export const waitlistGate = process.env.NEXT_PUBLIC_WAITLIST_GATE === "true";
 
-type Meta = { subscription?: Subscription; waitlist?: { status?: string } } | undefined;
+export type GateMeta = { subscription?: Subscription; waitlist?: { status?: string } } | undefined;
 
-/** Where an unpaid / unapproved user should go instead of `pathname`, or null if they may stay. */
-export function gateRedirect(pathname: string, meta: Meta): string | null {
+/** Paid but still waiting for approval → their place is the waitlist page. */
+export const waitingForApproval = (meta: GateMeta) => waitlistGate && meta?.waitlist?.status !== "approved";
+
+/** Where a signed-in user lands after paying (or when they already have a plan). */
+export const homeFor = (meta: GateMeta) => (waitingForApproval(meta) ? "/waitlist" : "/dashboard");
+
+/** Where a user should go instead of `pathname`, or null if they may stay. */
+export function gateRedirect(pathname: string, meta: GateMeta): string | null {
+  if (!pathname.startsWith("/dashboard")) return null;
+  const paid = !!activePlan(meta?.subscription);
+  if (paid && waitingForApproval(meta)) return "/waitlist"; // the whole dashboard is closed until approval
   if (!needsPlan(pathname)) return null;
-  if (!activePlan(meta?.subscription)) return choosePlanHref;
-  if (waitlistGate && meta?.waitlist?.status !== "approved") return "/waitlist";
-  return null;
+  return paid ? null : choosePlanHref;
 }

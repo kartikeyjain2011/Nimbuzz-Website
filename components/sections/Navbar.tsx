@@ -14,7 +14,7 @@ const links = [
 ];
 
 const primaryBtn =
-  "inline-flex h-[42px] w-[156px] items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow transition-all duration-300 ease-snap hover:-translate-y-0.5";
+  "inline-flex h-[42px] w-[176px] items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow transition-all duration-300 ease-snap hover:-translate-y-0.5";
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
@@ -47,7 +47,7 @@ export function Navbar() {
             <UserButton />
           </Show>
           <Link href="/waitlist" className={primaryBtn}>
-            Start Streaming
+            Join the Waitlist
           </Link>
         </div>
 
@@ -81,7 +81,7 @@ export function Navbar() {
           ))}
           <li className="pt-2 md:hidden">
             <Link href="/waitlist" onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
-              Start Streaming
+              Join the Waitlist
             </Link>
           </li>
         </ul>
