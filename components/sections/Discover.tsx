@@ -23,7 +23,7 @@ export function Discover() {
       <SectionHeading
         eyebrow="01 / DISCOVER"
         title={<>Your next <Highlight>obsession.</Highlight></>}
-        action={{ label: "View all", href: "#" }}
+        action={{ label: "View all", href: "/games" }}
       />
 
       <Reveal step="second" className="no-scrollbar -mx-4 flex snap-x gap-[19px] overflow-x-auto scroll-px-4 px-4 py-2 2xl:justify-between [&>*]:snap-start">

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { currentPlan, inr, planById, plans, type PlanId } from "@/lib/plans";
 import { usePricing } from "../usePricing";
+import { PlanGames } from "../plans/PlanGames";
+import { UpgradeOffer } from "../plans/UpgradeOffer";
 import { FoundingBanner, PlanPrice } from "../plans/PlanPrice";
 import { dashIcon } from "@/lib/dashboard";
 import { Highlight, Icon } from "../ui";
@@ -14,7 +16,7 @@ import { useWaitlist, type WaitlistEntry } from "./useWaitlist";
 
 const card = "relative flex flex-col overflow-hidden rounded-[24px] bg-card p-6 shadow-card outline outline-1 -outline-offset-1 outline-card-line backdrop-blur-[6px]";
 
-function Reserved({ entry, reserved }: { entry: WaitlistEntry; reserved: number | null }) {
+function Reserved({ entry, reserved, onUpgraded }: { entry: WaitlistEntry; reserved: number | null; onUpgraded: () => void }) {
   const plan = planById(entry.plan);
   return (
     <div className={`${card} mx-auto w-full max-w-[560px] items-center gap-5 text-center animate-[preview-in_500ms_cubic-bezier(0.16,1,0.3,1)_both]`}>
@@ -46,6 +48,7 @@ function Reserved({ entry, reserved }: { entry: WaitlistEntry; reserved: number 
           </div>
         ))}
       </dl>
+      <UpgradeOffer onUpgraded={onUpgraded} />
       {waitlistGate && entry.status !== "approved" ? (
         <Link href="/" className="relative flex h-[46px] w-full items-center justify-center rounded-md bg-white/10 font-bold text-white outline outline-1 -outline-offset-1 outline-white/20">
           Back to home
@@ -66,7 +69,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
   const [token, setToken] = useState<string | null>(null);
   const captcha = useRef<TurnstileHandle>(null);
 
-  if (w.entry && w.entry.status !== "failed") return <Reserved entry={w.entry} reserved={w.reserved} />;
+  if (w.entry && w.entry.status !== "failed") return <Reserved entry={w.entry} reserved={w.reserved} onUpgraded={() => void w.reload()} />;
 
   const busy = w.state.kind === "paying" || w.state.kind === "confirming";
   const needsCaptcha = !!turnstileSiteKey && !token;
@@ -127,6 +130,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
                 <span className="text-sm text-dim">{p.blurb}</span>
               </span>
               <PlanPrice id={p.id} />
+              <PlanGames id={p.id} />
               <ul className="flex flex-col gap-2 text-sm text-soft">
                 {p.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">

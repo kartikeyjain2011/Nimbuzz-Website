@@ -7,6 +7,7 @@ import { inr, planById, plans, type PlanId } from "@/lib/plans";
 import { dashIcon } from "@/lib/dashboard";
 import { usePricing } from "../usePricing";
 import { useSubscription } from "../useSubscription";
+import { PlanGames } from "./PlanGames";
 import { FoundingBanner, PlanPrice } from "./PlanPrice";
 import { Highlight, Icon, NimbusMark } from "../ui";
 
@@ -100,6 +101,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
               <span className="text-sm text-dim">{p.blurb}</span>
             </span>
             <PlanPrice id={p.id} />
+            <PlanGames id={p.id} />
             <ul className="flex flex-col gap-2 text-sm text-soft">
               {p.features.map((f) => (
                 <li key={f} className="flex items-center gap-2">

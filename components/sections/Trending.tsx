@@ -18,7 +18,7 @@ export function Trending() {
       <SectionHeading
         eyebrow="03 / ON THE RADAR"
         title={<>Trending <Highlight>worlds.</Highlight></>}
-        action={{ label: "Explore the catalog", href: "#" }}
+        action={{ label: "Explore the catalog", href: "/games#popular" }}
       />
 
       <div className="relative">

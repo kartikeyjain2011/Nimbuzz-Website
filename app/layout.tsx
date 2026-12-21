@@ -7,8 +7,11 @@ import { IBM_Plex_Mono, Inter, Inter_Tight, Space_Grotesk } from "next/font/goog
 import Script from "next/script";
 import "./globals.css";
 
-/** Google Tag Manager container (analytics). Override per environment with NEXT_PUBLIC_GTM_ID; set it empty to disable. */
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? "GTM-58B5HRK8";
+/** Google Tag Manager containers (analytics), comma-separated. Override per environment with NEXT_PUBLIC_GTM_IDS; empty disables. */
+const GTM_IDS = (process.env.NEXT_PUBLIC_GTM_IDS ?? process.env.NEXT_PUBLIC_GTM_ID ?? "GTM-58B5HRK8,GTM-KCTLKLVS")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 /** Microsoft Clarity project (session recordings / heatmaps). Override with NEXT_PUBLIC_CLARITY_ID; empty disables. */
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID ?? "zrdz350lgl";
 
@@ -51,17 +54,22 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${spaceGrotesk.variable} ${inter.variable} ${interTight.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-black font-display text-white">
-        {GTM_ID && (
+        {GTM_IDS.length > 0 && (
           <>
+            {/* one shared dataLayer for every container */}
             <Script id="gtm-init" strategy="afterInteractive">
               {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
 window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});`}
             </Script>
-            <Script id="gtm" strategy="afterInteractive" src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`} />
+            {GTM_IDS.map((id) => (
+              <Script key={id} id={`gtm-${id}`} strategy="afterInteractive" src={`https://www.googletagmanager.com/gtm.js?id=${id}`} />
+            ))}
             <noscript>
-              <iframe src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" />
+              {GTM_IDS.map((id) => (
+                <iframe key={id} src={`https://www.googletagmanager.com/ns.html?id=${id}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" />
+              ))}
             </noscript>
           </>
         )}

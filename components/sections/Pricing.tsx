@@ -2,6 +2,7 @@
 
 import { plans, type Plan } from "@/lib/plans";
 import { dashIcon } from "@/lib/dashboard";
+import { PlanGames } from "../plans/PlanGames";
 import { PlanPrice, FoundingBanner } from "../plans/PlanPrice";
 import { Reveal } from "../Reveal";
 import { Highlight, Icon, SectionHeading } from "../ui";
@@ -27,6 +28,7 @@ function PlanCard({ plan }: { plan: Plan }) {
             <p className="text-[17px] leading-[25.5px] text-dim">{plan.blurb}</p>
           </div>
           <PlanPrice id={plan.id} size="lg" />
+          <PlanGames id={plan.id} />
         </div>
       </div>
 

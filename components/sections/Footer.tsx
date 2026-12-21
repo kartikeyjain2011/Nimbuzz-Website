@@ -59,25 +59,23 @@ export function Footer() {
             </address>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-x-12 gap-y-8 md:justify-start md:gap-[80px]">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-9 md:flex md:gap-[80px]">
             {columns.map((col) => (
-              <nav key={col.title} className="flex flex-col gap-4">
-                <p className="font-mono text-base text-brand">{col.title}</p>
+              <nav key={col.title} aria-label={col.title} className="flex flex-col gap-3 md:gap-4">
+                <p className="font-mono text-sm tracking-wide text-brand md:text-base">{col.title}</p>
                 {col.links.map(([label, href]) => (
-                  <Link key={label} href={href} className="text-base text-muted transition-colors hover:text-white">{label}</Link>
+                  <Link key={label} href={href} className="text-[15px] leading-snug text-muted transition-colors hover:text-white md:text-base">
+                    {label}
+                  </Link>
                 ))}
               </nav>
             ))}
           </div>
         </div>
 
-        <div className="relative z-10 flex flex-col items-center gap-1.5 border-t border-line pt-6 text-center text-[10px] text-muted md:flex-row md:justify-between md:gap-3 md:pt-4 md:text-xs">
+        <div className="relative z-10 flex flex-col items-start gap-2 border-t border-line pt-6 text-[11px] text-muted md:flex-row md:items-center md:justify-between md:gap-3 md:pt-4 md:text-xs">
           <span>© 2026 Nimbus. All rights reserved.</span>
           <span>CIN U72900DL2021PTC388171 · GSTIN 07AAECL7835P1ZT</span>
-          <span>
-            <Link href="/privacy" className="hover:text-white">Privacy policy</Link> / <Link href="/terms" className="hover:text-white">Terms of service</Link> /{" "}
-            <Link href="/refund-policy" className="hover:text-white">Refunds</Link>
-          </span>
         </div>
 
         <p

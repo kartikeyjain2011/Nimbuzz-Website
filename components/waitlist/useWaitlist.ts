@@ -133,5 +133,5 @@ export function useWaitlist() {
     }
   };
 
-  return { isLoaded, isSignedIn: !!isSignedIn, hasPlan, plan: activePlan(subscription), entry, reserved, state, setState, join };
+  return { isLoaded, isSignedIn: !!isSignedIn, hasPlan, plan: activePlan(subscription), entry, reserved, state, setState, join, reload: load };
 }

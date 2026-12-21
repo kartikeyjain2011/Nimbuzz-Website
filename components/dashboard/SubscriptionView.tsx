@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dashIcon } from "@/lib/dashboard";
 import { planById, plans, tier, type PlanId } from "@/lib/plans";
+import { PlanGames } from "../plans/PlanGames";
 import { FoundingBanner, PlanPrice } from "../plans/PlanPrice";
 import { useSubscription } from "../useSubscription";
 import { scenes } from "@/lib/media";
@@ -13,6 +14,33 @@ import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
 
 const fmtDate = (unix?: number) => (unix ? new Date(unix * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : undefined);
+
+type InvoiceRow = { id: string; number: string; total: number; issuedAt: string };
+
+/** "Download invoice" links for the user's GST invoices (the same PDF that was emailed). */
+function Invoices() {
+  const [rows, setRows] = useState<InvoiceRow[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/invoices", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: InvoiceRow[]) => live && Array.isArray(list) && setRows(list))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!rows.length) return null;
+  return (
+    <div className="flex flex-col items-end gap-1">
+      {rows.slice(0, 3).map((inv) => (
+        <a key={inv.id} href={`/api/invoices/${inv.id}`} className="flex h-8 items-center gap-2 rounded-md px-3 text-xs font-bold text-white outline outline-1 -outline-offset-1 outline-white/25 transition-colors hover:outline-brand">
+          ⬇ Invoice {inv.number} · ₹{(inv.total / 100).toLocaleString("en-IN")}
+        </a>
+      ))}
+    </div>
+  );
+}
 
 function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
   const [confirming, setConfirming] = useState(false);
@@ -34,6 +62,7 @@ function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
             <p className="text-xs text-[#9AA29C]">Valid until {end ?? "one year from purchase"} · one-time purchase, nothing renews or is charged again.</p>
           </div>
         </div>
+        <Invoices />
       </div>
     );
   }
@@ -163,6 +192,7 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
                         <p className="text-[17px] leading-relaxed text-[#999]">{p.blurb}</p>
                       </div>
                       <PlanPrice id={p.id} size="lg" />
+                      <PlanGames id={p.id} />
                     </div>
 
                     <hr className="relative border-[#262626]" />
