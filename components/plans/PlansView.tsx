@@ -1,8 +1,9 @@
 "use client";
 
-import { SignOutButton } from "@clerk/nextjs";
+import { SignOutButton, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { planListParams, planParams, trackConversion } from "@/lib/conversions";
 import { inr, planById, plans, type PlanId } from "@/lib/plans";
 import { dashIcon } from "@/lib/dashboard";
 import { usePricing } from "../usePricing";
@@ -31,12 +32,25 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
   const s = useSubscription();
   const router = useRouter();
   const pricing = usePricing();
+  const { user } = useUser();
   const [selected, setSelected] = useState<PlanId>(initialPlan ?? "performance");
   const paid = s.plan !== null;
 
   useEffect(() => {
     if (paid) router.replace(next);
   }, [paid, next, router]);
+
+  useEffect(() => {
+    void trackConversion("view_item", planListParams((id) => pricing.price(id).total), user);
+    // one ViewContent per visit to the plan picker
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const select = (id: PlanId) => {
+    if (id === selected) return;
+    setSelected(id);
+    void trackConversion("add_to_cart", planParams(id, pricing.price(id).total), user);
+  };
 
   const busy = s.busy !== null;
   // checkout finished but the charge hasn't landed yet ("authenticated"): don't let them pay twice
@@ -87,7 +101,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
           <button
             key={p.id}
             type="button"
-            onClick={() => setSelected(p.id)}
+            onClick={() => select(p.id)}
             aria-pressed={selected === p.id}
             className={`${planCardClass(selected === p.id)} gap-5 pt-14 text-left`}
           >

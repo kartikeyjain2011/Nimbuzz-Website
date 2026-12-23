@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { trackConversion } from "@/lib/conversions";
 import { useRawg } from "../RawgArt";
 import { Highlight } from "../ui";
 import { catalog, type DashGame } from "@/lib/dashboard";
@@ -66,6 +67,18 @@ export function CatalogView({ installed }: { installed: DashGame[] }) {
   const { feed, get } = useRawg();
   const [q, setQ] = useState("");
   const [genre, setGenre] = useState<"All" | string>("All");
+  const lastSearch = useRef("");
+
+  // one Search per settled query, not per keystroke
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2 || term === lastSearch.current) return;
+    const t = setTimeout(() => {
+      lastSearch.current = term;
+      void trackConversion("search", { search_term: term });
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [q]);
 
   const rows = useMemo(() => {
     const fromCatalog: Card[] = catalog.map((g) => ({ title: g.title, image: g.image, genres: g.genres, rating: g.rating.split(" ")[0] }));

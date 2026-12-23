@@ -2,6 +2,7 @@
 
 import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
+import { orderParams, trackConversion } from "@/lib/conversions";
 import { activePlan, BILLING_MONTHS, planById, type PlanId, type Subscription } from "@/lib/plans";
 import { loadCheckout, post, type CheckoutOrder, type RazorpayResponse } from "../useSubscription";
 
@@ -87,6 +88,12 @@ export function useWaitlist() {
       const order = await post<Order>("/api/subscription/checkout", { plan, months, waitlist: true, turnstileToken: turnstileToken ?? undefined });
       let lastPaymentId: string | undefined;
       let lastError: string | undefined;
+      let paymentInfoSent = false;
+      const paymentInfoAdded = () => {
+        if (paymentInfoSent) return;
+        paymentInfoSent = true;
+        void trackConversion("add_payment_info", orderParams(plan, order), user);
+      };
 
       const response = await new Promise<RazorpayResponse | null>((resolve) => {
         const rzp = new window.Razorpay!({
@@ -98,15 +105,20 @@ export function useWaitlist() {
           description: `Waitlist · ${planById(plan).name} plan · 1 year, one-time payment (incl. 18% GST)`,
           prefill: order.prefill,
           theme: { color: "#16A34A", backdrop_color: "#000000" },
-          handler: (r: RazorpayResponse) => resolve(r),
+          handler: (r: RazorpayResponse) => {
+            paymentInfoAdded();
+            resolve(r);
+          },
           // closing checkout after a failed attempt = that attempt failed; closing without trying = just cancelled
           modal: { ondismiss: () => resolve(null) },
         });
         rzp.on("payment.failed", (r) => {
+          paymentInfoAdded();
           lastPaymentId = r.error?.metadata?.payment_id;
           lastError = r.error?.description ?? "Payment failed";
           void reportFailure(lastError, plan, months, order.orderId, lastPaymentId);
         });
+        void trackConversion("begin_checkout", orderParams(plan, order), user);
         rzp.open();
       });
 
@@ -120,6 +132,7 @@ export function useWaitlist() {
         await reportFailure(e.message, plan, months, response.razorpay_order_id, response.razorpay_payment_id);
         throw e;
       });
+      void trackConversion("purchase", { ...orderParams(plan, order), transaction_id: order.orderId }, user);
       await user?.reload();
       const done = verified.waitlist ?? (await awaitReservation());
       if (done?.status === "reserved") {

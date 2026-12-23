@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { trackConversion } from "@/lib/conversions";
 import { dashArt, dashIcon, type DashGame } from "@/lib/dashboard";
 import { features, gameHref, stores, type GameDetail } from "@/lib/gameDetail";
 import { Reveal } from "../Reveal";
@@ -317,6 +318,10 @@ function LinkedRow({ title, games }: { title: string; games: DashGame[] }) {
 
 export function GameDetailView({ game }: { game: GameDetail }) {
   const [active, setActive] = useState<TabId>("details");
+
+  useEffect(() => {
+    void trackConversion("view_item", { items: [{ item_id: game.slug, item_name: game.title, item_category: "Game", quantity: 1 }] });
+  }, [game.slug, game.title]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(

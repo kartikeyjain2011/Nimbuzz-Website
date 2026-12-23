@@ -2,6 +2,7 @@
 
 import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
+import { orderParams, trackConversion } from "@/lib/conversions";
 import { activePlan, BILLING_MONTHS, planById, type PlanId, type Subscription } from "@/lib/plans";
 
 /** Razorpay checkout success: one-time purchases carry razorpay_order_id. */
@@ -83,6 +84,12 @@ export function useSubscription() {
       const order = await post<CheckoutOrder>("/api/subscription/checkout", { plan: target, months });
       // Razorpay keeps checkout open after a failed attempt and offers "Try again", so only the modal closing ends this
       let lastFailure: string | undefined;
+      let paymentInfoSent = false;
+      const paymentInfoAdded = () => {
+        if (paymentInfoSent) return;
+        paymentInfoSent = true;
+        void trackConversion("add_payment_info", orderParams(target, order), user);
+      };
       await new Promise<void>((resolve, reject) => {
         const rzp = new window.Razorpay!({
           key: order.key,
@@ -96,13 +103,21 @@ export function useSubscription() {
             : `${planById(target).name} plan · 1 year, one-time payment${order.founding ? " · founding price" : ""} (incl. 18% GST)`,
           prefill: order.prefill,
           theme: { color: "#16A34A", backdrop_color: "#000000" },
-          handler: (r: RazorpayResponse) => post("/api/subscription/verify", r).then(() => resolve(), reject),
+          handler: (r: RazorpayResponse) => {
+            paymentInfoAdded();
+            return post("/api/subscription/verify", r).then(() => {
+              void trackConversion("purchase", { ...orderParams(target, order), transaction_id: order.orderId }, user);
+              resolve();
+            }, reject);
+          },
           modal: { ondismiss: () => reject(new Error(lastFailure ?? "Payment cancelled")) },
         });
         rzp.on("payment.failed", (r) => {
+          paymentInfoAdded();
           lastFailure = r.error?.description ?? "Payment failed";
           void post("/api/subscription/failed", { reason: lastFailure, plan: target, months, orderId: order.orderId, paymentId: r.error?.metadata?.payment_id }).catch(() => {});
         });
+        void trackConversion("begin_checkout", orderParams(target, order), user);
         rzp.open();
       });
     });
