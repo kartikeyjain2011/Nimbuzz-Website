@@ -57,25 +57,35 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${spaceGrotesk.variable} ${inter.variable} ${interTight.variable} ${plexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-black font-display text-white">
+      <head>
+        {/* In the HTML rather than next/script: waiting for the app to load delayed the pixels by seconds, and Meta reported "pixel wasn't detected". */}
         {GTM_IDS.length > 0 && (
-          <>
-            {/* one shared dataLayer for every container */}
-            <Script id="gtm-init" strategy="afterInteractive">
-              {`window.dataLayer = window.dataLayer || [];
+          // eslint-disable-next-line @next/next/next-script-for-ga -- Both containers need one shared startup event before hydration.
+          <script
+            id="gtm-init"
+            data-gtm-ids={GTM_IDS.join(",")}
+            dangerouslySetInnerHTML={{
+              __html: `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});`}
-            </Script>
+window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
+document.currentScript.dataset.gtmIds.split(',').forEach(function(id) {
+  var script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(id);
+  document.head.appendChild(script);
+});`,
+            }}
+          />
+        )}
+      </head>
+      <body className="min-h-full bg-black font-display text-white">
+        {GTM_IDS.length > 0 && (
+          <noscript>
             {GTM_IDS.map((id) => (
-              <Script key={id} id={`gtm-${id}`} strategy="afterInteractive" src={`https://www.googletagmanager.com/gtm.js?id=${id}`} />
+              <iframe key={id} src={`https://www.googletagmanager.com/ns.html?id=${id}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" />
             ))}
-            <noscript>
-              {GTM_IDS.map((id) => (
-                <iframe key={id} src={`https://www.googletagmanager.com/ns.html?id=${id}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" />
-              ))}
-            </noscript>
-          </>
+          </noscript>
         )}
         {CLARITY_ID && (
           <Script id="ms-clarity" strategy="afterInteractive">
