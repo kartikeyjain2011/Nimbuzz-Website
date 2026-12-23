@@ -3,9 +3,12 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { logos, posters, scenes, trailers } from "@/lib/media";
+import { waitlistGate } from "@/lib/planGate";
+import { inr } from "@/lib/plans";
 import { useRawg } from "../RawgArt";
 import { Reveal } from "../Reveal";
 import { Button, Highlight, Photo } from "../ui";
+import { usePricing } from "../usePricing";
 
 type Featured = { title: string; poster: string; scene: string; trailer?: string; logo?: string };
 
@@ -19,6 +22,7 @@ const AUTOPLAY_MS = 7000;
 
 export function Hero() {
   const rawg = useRawg();
+  const pricing = usePricing();
   const [active, setActive] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
   const [trailerReady, setTrailerReady] = useState(false);
@@ -45,7 +49,8 @@ export function Hero() {
 
   return (
     <section className="relative px-2.5 pt-4">
-      <div className="relative mx-auto h-[max(760px,100svh)] max-w-[1703px] overflow-hidden rounded-[24px] md:h-[937px] md:rounded-[30px]">
+      {/* the pre-launch line needs about 110px more on phones, or the headline slides under the navbar */}
+      <div className={`relative mx-auto ${waitlistGate ? "h-[max(880px,100svh)]" : "h-[max(760px,100svh)]"} max-w-[1703px] overflow-hidden rounded-[24px] md:h-[937px] md:rounded-[30px]`}>
         {featured.map((game, i) => (
           <div
             key={game.title}
@@ -89,9 +94,20 @@ export function Hero() {
               </p>
             </Reveal>
             <Reveal step="third" className="grid grid-cols-2 gap-3 sm:flex sm:gap-[15px]">
-              <Button arrow className="font-medium sm:w-[182px]" href="/sign-up">Join Today</Button>
+              {waitlistGate ? (
+                <Button arrow className="font-medium sm:w-[182px]" href="/waitlist">Join the Waitlist</Button>
+              ) : (
+                <Button arrow className="font-medium sm:w-[182px]" href="/sign-up">Join Today</Button>
+              )}
               <Button variant="ghost" arrow className="sm:w-[182px]" href="#discover">Explore games</Button>
             </Reveal>
+            {waitlistGate && (
+              <Reveal step="third">
+                <p className="max-w-[561px] text-sm leading-relaxed text-[#d0d0d0]">
+                  <strong className="font-medium text-white">Nimbus isn’t open yet.</strong> The waitlist is paid: a one-time {inr(pricing.price("standard").total)} or {inr(pricing.price("performance").total)} (incl. GST) reserves your place and covers one year from the day you pay.
+                </p>
+              </Reveal>
+            )}
           </div>
 
           <Reveal step="third" className="-mx-4 px-4 md:mx-0 md:px-0">

@@ -13,6 +13,7 @@ import { dashIcon } from "@/lib/dashboard";
 import { Highlight, Icon } from "../ui";
 import { waitlistGate } from "@/lib/planGate";
 import { planCardClass, SelectedBadge } from "../plans/PlansView";
+import { PreLaunchNote } from "./PreLaunchNote";
 import { Turnstile, turnstileSiteKey, type TurnstileHandle } from "./Turnstile";
 import { useWaitlist, type WaitlistEntry } from "./useWaitlist";
 
@@ -161,6 +162,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
       </div>
 
       <div className="mx-auto flex w-full max-w-[420px] flex-col items-center gap-2">
+        {!w.hasPlan && <PreLaunchNote className="mb-3" />}
         {w.isLoaded && w.isSignedIn && <Turnstile ref={captcha} onToken={setToken} />}
         {!w.isLoaded ? null : !w.isSignedIn ? (
           <Link href={signInHref} className="flex h-[50px] w-full items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow">

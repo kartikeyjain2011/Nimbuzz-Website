@@ -6,6 +6,7 @@ import { PlanGames } from "../plans/PlanGames";
 import { PlanPrice, FoundingBanner } from "../plans/PlanPrice";
 import { Reveal } from "../Reveal";
 import { Highlight, Icon, SectionHeading } from "../ui";
+import { PreLaunchNote } from "../waitlist/PreLaunchNote";
 
 function PlanCard({ plan }: { plan: Plan }) {
   const recommended = "recommended" in plan && plan.recommended;
@@ -61,6 +62,7 @@ export function Pricing() {
         aside={<span className="rounded-full bg-white/[0.04] px-4 py-2 text-sm text-[#d0d0d0] outline outline-1 -outline-offset-1 outline-white/20">One-time payment · 1 year · incl. 18% GST</span>}
       />
       <FoundingBanner />
+      <PreLaunchNote className="mx-auto max-w-[680px]" />
 
       <Reveal step="second" className="mx-auto grid w-full max-w-[860px] items-end gap-4 md:grid-cols-2 md:gap-[21px]">
         {plans.map((plan) =>

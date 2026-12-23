@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SubscriptionView } from "@/components/dashboard/SubscriptionView";
+import { waitlistGate } from "@/lib/planGate";
 import { isPlanId, planById } from "@/lib/plans";
 
 export const metadata: Metadata = {
@@ -15,7 +16,9 @@ export default async function SubscriptionPage({ searchParams }: Props) {
     game && highlight
       ? `${game} streams on the ${planById(highlight).name} plan or higher. Pick a plan to start playing.`
       : welcome
-        ? "Welcome to Nimbus! Choose a plan to unlock your dashboard and start streaming — your games, library and stats open up as soon as the payment goes through."
+        ? waitlistGate
+          ? "Welcome to Nimbus! Choose a plan to reserve your place on the waitlist."
+          : "Welcome to Nimbus! Choose a plan to unlock your dashboard and start streaming — your games, library and stats open up as soon as the payment goes through."
         : undefined;
   return <SubscriptionView highlight={highlight} reason={reason} next={welcome ? "/dashboard" : undefined} />;
 }

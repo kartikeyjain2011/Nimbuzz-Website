@@ -1,10 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import { waitlistGate } from "@/lib/planGate";
 import { Reveal } from "../Reveal";
 import { Highlight, SectionHeading } from "../ui";
 
+/** Keep in step with /terms section 5 and /refund-policy section 1. */
+const preLaunchFaqs = [
+  {
+    q: "Can I play today?",
+    a: "Not yet. Nimbus is in pre-launch. Paying for a plan reserves a numbered place on the waitlist, and we email you when your access opens.",
+  },
+  {
+    q: "Can I get a refund while I wait?",
+    a: "No. Payments are non-refundable, including while you wait for access, and your year starts on the day you pay. Please read our Cancellation & Refund Policy before you buy.",
+  },
+];
+
 const faqs = [
+  ...(waitlistGate ? preLaunchFaqs : []),
   {
     q: "What is cloud gaming?",
     a: "The game runs on a remote computer, and video streams to your device while your controls are sent back. You don’t need to install the full game locally.",

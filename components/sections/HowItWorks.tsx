@@ -31,7 +31,7 @@ const steps: Step[] = [
   {
     lead: "We render ",
     highlight: "it",
-    body: "The game boots on a dedicated GPU in the data center closest to you. It's your own instance, not a shared session, so nothing throttles mid-match.",
+    body: "The game boots on your own virtual PC in our data center, with GPU memory set aside just for you.",
     icon: "ep_loading",
     video: videos.clip2,
     poster: scenes.shadows,
