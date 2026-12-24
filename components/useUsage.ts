@@ -6,6 +6,10 @@ import { apiEnabled } from "@/lib/api";
 
 export type Usage = {
   plan: string | null;
+  /** "trial" while a ₹99 trial session runs — limit is the trial minutes, not monthly hours */
+  kind?: "plan" | "trial";
+  lastEndReason?: string | null;
+  lastWasTrial?: boolean;
   limitSeconds: number;
   usedSeconds: number;
   remainingSeconds: number;

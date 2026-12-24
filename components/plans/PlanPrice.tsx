@@ -1,6 +1,6 @@
 "use client";
 
-import { FOUNDING_LIMIT, inr, type PlanId } from "@/lib/plans";
+import { FOUNDING_LIMIT, inr, TRIAL, type PlanId } from "@/lib/plans";
 import { usePricing } from "../usePricing";
 
 /** Yearly price block: total with GST, the base + GST breakdown, and the post-founding price. */
@@ -21,6 +21,18 @@ export function PlanPrice({ id, size = "md" }: { id: PlanId; size?: "md" | "lg" 
         {founding.active && <> · regular price {inr(r.total)}</>}
       </span>
     </span>
+  );
+}
+
+/** Link to the ₹99 trial pack, under the plan cards' banner. */
+export function TrialTeaser() {
+  return (
+    <p className="-mt-6 text-center text-sm text-[#9a9a9a]">
+      Not sure yet?{" "}
+      <a href="/trial" className="font-semibold text-brand hover:underline">
+        Try {TRIAL.minutes} minutes for ₹{TRIAL.price} →
+      </a>
+    </p>
   );
 }
 

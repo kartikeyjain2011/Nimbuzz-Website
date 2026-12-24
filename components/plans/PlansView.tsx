@@ -8,7 +8,7 @@ import { dashIcon } from "@/lib/dashboard";
 import { usePricing } from "../usePricing";
 import { useSubscription } from "../useSubscription";
 import { PlanGames } from "./PlanGames";
-import { FoundingBanner, PlanPrice } from "./PlanPrice";
+import { FoundingBanner, PlanPrice, TrialTeaser } from "./PlanPrice";
 import { Highlight, Icon, NimbusMark } from "../ui";
 
 const cardBase = "relative flex flex-col overflow-hidden rounded-[24px] p-6 backdrop-blur-[6px] transition-all duration-300 ease-snap";
@@ -81,6 +81,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
       )}
 
       <FoundingBanner />
+      <TrialTeaser />
 
       <div className="mx-auto grid w-full max-w-[860px] gap-4 md:grid-cols-2">
         {plans.map((p) => (

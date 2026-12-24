@@ -21,6 +21,8 @@ type QueueScreenProps = {
   backdrop: string;
   backHref: string;
   streamHref: string;
+  /** ₹99 trial: joins the separate trial queue */
+  trial?: boolean;
   startPosition?: number;
 };
 
@@ -45,9 +47,9 @@ function StatRow({ iconFile, label, value }: { iconFile: string; label: string; 
   );
 }
 
-export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, backdrop, backHref, streamHref, startPosition = 8 }: QueueScreenProps) {
+export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, backdrop, backHref, streamHref, startPosition = 8, trial = false }: QueueScreenProps) {
   const router = useRouter();
-  const live = useLiveQueue({ slug, region, launcher, streamHref });
+  const live = useLiveQueue({ slug, region, launcher, streamHref, trial });
   const [demoPosition, setDemoPosition] = useState(startPosition);
   const [notify, setNotify] = useState(false);
   const [staying, setStaying] = useState(false);

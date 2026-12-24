@@ -6,7 +6,7 @@ import { currentPlan, inr, planById, plans, type PlanId } from "@/lib/plans";
 import { usePricing } from "../usePricing";
 import { PlanGames } from "../plans/PlanGames";
 import { UpgradeOffer } from "../plans/UpgradeOffer";
-import { FoundingBanner, PlanPrice } from "../plans/PlanPrice";
+import { FoundingBanner, PlanPrice, TrialTeaser } from "../plans/PlanPrice";
 import { dashIcon } from "@/lib/dashboard";
 import { Highlight, Icon } from "../ui";
 import { waitlistGate } from "@/lib/planGate";
@@ -104,6 +104,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
       )}
 
       {!w.hasPlan && <FoundingBanner />}
+      {!w.hasPlan && <TrialTeaser />}
 
       <div className="mx-auto grid w-full max-w-[860px] gap-4 md:grid-cols-2">
         {plans.map((p) => {

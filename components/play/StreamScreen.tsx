@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "../ui";
 import { clock, hm, useUsage } from "../useUsage";
+import { TRIAL } from "@/lib/plans";
 import { useRigStream, type RigStatus } from "./useRigStream";
 import { StreamSettings, defaultStreamSettings, resolutionOptions, type StreamSettingsValue } from "./StreamSettings";
 
@@ -90,10 +91,16 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   const mine = usage?.active && usage.active.sessionId === sessionId ? usage.active : null;
   // the API ended this session because the month's hours ran out (it's no longer the active one and nothing is left)
   const outOfHours = rig.live && !!usage && !mine && usage.liveRemaining <= 0 && rig.status !== "ended" && rig.status !== "failed";
-  const lowWarning = mine && usage && usage.liveRemaining > 0 && usage.liveRemaining <= 30 * 60 ? usage.liveRemaining : null;
-  const card = outOfHours
-    ? { title: "Monthly gaming hours used up", body: `This session ended because your ${Math.round((usage?.limitSeconds ?? 0) / 3600)} hours for this month are used. They reset on ${new Date(usage!.resetsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}.` }
-    : statusCopy[rig.status];
+  const isTrial = usage?.kind === "trial";
+  // trials always have < 30 min, so only warn in their last 2 minutes
+  const warnFrom = isTrial ? 2 * 60 : 30 * 60;
+  const lowWarning = mine && usage && usage.liveRemaining > 0 && usage.liveRemaining <= warnFrom ? usage.liveRemaining : null;
+  const trialOver = outOfHours && usage?.lastWasTrial && usage.lastEndReason === "trial_over";
+  const card = trialOver
+    ? { title: `Your ${TRIAL.minutes}-minute trial is over`, body: "Hope you enjoyed it! Get a plan for 100 gaming hours every month — founding prices for the first 2,000 members." }
+    : outOfHours
+      ? { title: "Monthly gaming hours used up", body: `This session ended because your ${Math.round((usage?.limitSeconds ?? 0) / 3600)} hours for this month are used. They reset on ${new Date(usage!.resetsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}.` }
+      : statusCopy[rig.status];
   const leave = useCallback(async () => {
     await rig.end();
     router.push(exitHref);
@@ -192,7 +199,9 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       />
       {lowWarning !== null && !card && (
         <div role="status" className="absolute top-[72px] left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/70 px-4 py-1.5 text-xs text-[#facc15] outline outline-1 -outline-offset-1 outline-[#facc15]/40 backdrop-blur">
-          {lowWarning <= 5 * 60 ? "Less than 5 minutes" : lowWarning <= 10 * 60 ? "Less than 10 minutes" : "Less than 30 minutes"} of gaming time left this month — save your game
+          {isTrial
+            ? `${clock(lowWarning)} of your trial left — the session ends automatically`
+            : `${lowWarning <= 5 * 60 ? "Less than 5 minutes" : lowWarning <= 10 * 60 ? "Less than 10 minutes" : "Less than 30 minutes"} of gaming time left this month — save your game`}
         </div>
       )}
       {card && (
@@ -205,8 +214,13 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
             <p className="mt-1.5 text-sm text-[#D0D0D0]">{card.body}</p>
             {rig.detail && <p className="mt-2 font-mono text-[11px] break-all text-[#888]">{rig.detail}</p>}
             {rig.session?.vmName && <p className="mt-1 text-[11px] text-[#888]">Rig: {rig.session.vmName} · {rig.session.region.name}</p>}
+            {trialOver && (
+              <a href="/waitlist" className="mt-4 flex h-9 w-full items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+                See plans — from ₹4,719/year
+              </a>
+            )}
             <button type="button" onClick={leave} className="mt-4 h-8 w-full rounded-md bg-[#ED0C0C] text-xs font-bold text-white">
-              {rig.status === "ended" || outOfHours ? "Back to game" : "Leave & shut down rig"}
+              {trialOver ? "Back to Nimbus" : rig.status === "ended" || outOfHours ? "Back to game" : "Leave & shut down rig"}
             </button>
           </div>
         </div>
@@ -238,7 +252,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
               >
                 <span className="font-mono">{clock(usage.liveElapsed)}</span>
                 <span className="text-[#888]">·</span>
-                <span>{hm(usage.liveRemaining)} left</span>
+                <span>{isTrial ? `Trial · ${clock(usage.liveRemaining).slice(3)} left` : `${hm(usage.liveRemaining)} left`}</span>
               </span>
             )}
             <span className="hidden h-8 items-center rounded-md bg-white/[0.03] px-3.5 text-xs tabular-nums outline outline-1 -outline-offset-1 outline-white/10 sm:flex">
