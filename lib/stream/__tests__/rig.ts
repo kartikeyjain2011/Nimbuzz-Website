@@ -11,4 +11,5 @@ type Pair = [number, number];
 export const sizeState = (asked: Pair, active: Pair, seq: number, result = 1) => wire(0xcc, 1, result, asked.flatMap(u16), active.flatMap(u16), u32(seq));
 export const fpsState = (fps: number, max: number, hz: number, seq: number, result = 1) => wire(0xc9, 1, result, u16(fps), u16(fps), u16(max), u16(hz), u32(seq));
 export const bitrateState = (limit: number, seq: number, result = 1) => wire(0xce, 1, result, u32(limit), u32(20_000), u32(1_000), u32(150_000), u32(seq));
-export const modes = (...list: [number, number, number][]) => wire(0xcf, 1, list.length, list.flat().flatMap(u16));
+export const modes = (...list: [number, number, number[]][]) => wire(0xcf, 2, list.length, ...list.map(([w, h, fps]) => [...u16(w), ...u16(h), fps.length, ...fps.flatMap(u16)]));
+export const gameState = (state: number, left: number, allowed = 300) => wire(0xd0, 1, state, u16(left), u16(allowed));

@@ -3,7 +3,7 @@
 import { plans, type Plan } from "@/lib/plans";
 import { dashIcon } from "@/lib/dashboard";
 import { PlanGames } from "../plans/PlanGames";
-import { PlanPrice, FoundingBanner } from "../plans/PlanPrice";
+import { PlanPrice, FoundingBanner, TrialTeaser } from "../plans/PlanPrice";
 import { Reveal } from "../Reveal";
 import { Highlight, Icon, SectionHeading } from "../ui";
 import { PreLaunchNote } from "../waitlist/PreLaunchNote";
@@ -63,6 +63,7 @@ export function Pricing() {
       />
       <FoundingBanner />
       <PreLaunchNote className="mx-auto max-w-[680px]" />
+      <TrialTeaser />
 
       <Reveal step="second" className="mx-auto grid w-full max-w-[860px] items-end gap-4 md:grid-cols-2 md:gap-[21px]">
         {plans.map((plan) =>

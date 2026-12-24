@@ -109,7 +109,7 @@ function direct(url: string, token: string, join: Join, on: SignalingEvents): Si
   );
   return {
     // the session is the seat: the same player reconnecting takes it back, anyone else is refused
-    open: () => socket.ready.then(() => void socket.send({ type: "ready", clientId: join.sessionId, dynamicRange: join.hdr ? "hdr10" : "sdr" })),
+    open: () => socket.ready.then(() => void socket.send({ type: "ready", game: true, clientId: join.sessionId, dynamicRange: join.hdr ? "hdr10" : "sdr" })),
     answer: (sdp) => socket.send({ type: "answer", sdp }),
     candidate: (c) => c?.candidate && socket.send({ type: "candidate", candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex }),
     close: socket.close,

@@ -11,14 +11,16 @@
  *   rig → browser  0xCC [ver][result][requested w,h u16][active w,h u16][seq u32]     15 B
  *   browser → rig  0xCD [ver][limit kbps u32, 0 = automatic][seq u32]                 10 B
  *   rig → browser  0xCE [ver][result][limit][target][min][max u32][seq u32]           23 B
- *   rig → browser  0xCF [ver][count u8]{[width u16][height u16][max Hz u16]}
+ *   rig → browser  0xCF [ver 2][count u8]{[width u16][height u16][n u8][fps u16 × n]}
+ *   rig → browser  0xD0 [ver][state u8][seconds left u16][seconds allowed u16]         7 B, every second
  */
 
 export type Size = { width: number; height: number };
-export type VideoMode = Size & { maxHz: number };
+/** `fps`: the frame rates the rig's display really runs at this size. */
+export type VideoMode = Size & { fps: number[] };
 
 const VERSION = 1;
-const TAG = { stats: 0xc5, setFps: 0xc8, fps: 0xc9, setSize: 0xcb, size: 0xcc, setBitrate: 0xcd, bitrate: 0xce, modes: 0xcf } as const;
+const TAG = { stats: 0xc5, setFps: 0xc8, fps: 0xc9, setSize: 0xcb, size: 0xcc, setBitrate: 0xcd, bitrate: 0xce, modes: 0xcf, game: 0xd0 } as const;
 
 export const RESULT = { applied: 1, clamped: 2, unchanged: 3, unsupported: 64, busy: 65, stale: 66, protocol: 67, failed: 68 } as const;
 
@@ -26,7 +28,12 @@ export type RigMessage =
   | { type: "size"; result: number; requested: Size; active: Size; seq: number }
   | { type: "fps"; result: number; requested: number; active: number; max: number; displayHz: number; seq: number }
   | { type: "bitrate"; result: number; limitKbps: number; targetKbps: number; minKbps: number; maxKbps: number; seq: number }
-  | { type: "modes"; modes: VideoMode[] };
+  | { type: "modes"; modes: VideoMode[] }
+  | { type: "game"; game: GameStatus };
+
+/** Whether the rig sees a game running. Without one, the session ends when the time is up. */
+export type GameStatus = { state: "waiting" | "running" | "over"; secondsLeft: number; allowedSeconds: number };
+const gameStates: Record<number, GameStatus["state"]> = { 1: "waiting", 2: "running", 3: "over" };
 
 function message(bytes: number, tag: number, write: (v: DataView) => void) {
   const v = new DataView(new ArrayBuffer(bytes));
@@ -74,13 +81,14 @@ export function encodeStats(s: { fps: number; lossPct: number; jitterMs: number;
 export function decode(data: ArrayBuffer): RigMessage | null {
   if (data.byteLength < 3) return null;
   const v = new DataView(data);
-  if (v.getUint8(1) !== VERSION) return null;
+  const tag = v.getUint8(0);
+  if (v.getUint8(1) !== (tag === TAG.modes ? 2 : VERSION)) return null;
   const u16 = (at: number) => v.getUint16(at, true);
   const u32 = (at: number) => v.getUint32(at, true);
   const size = (at: number): Size => ({ width: u16(at), height: u16(at + 2) });
   const result = v.getUint8(2);
 
-  switch (v.getUint8(0)) {
+  switch (tag) {
     case TAG.size:
       return data.byteLength === 15 ? { type: "size", result, requested: size(3), active: size(7), seq: u32(11) } : null;
     case TAG.fps:
@@ -88,9 +96,19 @@ export function decode(data: ArrayBuffer): RigMessage | null {
     case TAG.bitrate:
       return data.byteLength === 23 ? { type: "bitrate", result, limitKbps: u32(3), targetKbps: u32(7), minKbps: u32(11), maxKbps: u32(15), seq: u32(19) } : null;
     case TAG.modes: {
-      const count = v.getUint8(2);
-      if (data.byteLength !== 3 + count * 6) return null;
-      return { type: "modes", modes: Array.from({ length: count }, (_, i) => ({ ...size(3 + i * 6), maxHz: u16(7 + i * 6) })) };
+      const modes: VideoMode[] = [];
+      let at = 3;
+      for (let i = 0; i < v.getUint8(2); i++) {
+        const rates = at + 5 <= data.byteLength ? v.getUint8(at + 4) : -1;
+        if (rates < 0 || at + 5 + rates * 2 > data.byteLength) return null;
+        modes.push({ ...size(at), fps: Array.from({ length: rates }, (_, n) => u16(at + 5 + n * 2)) });
+        at += 5 + rates * 2;
+      }
+      return at === data.byteLength ? { type: "modes", modes } : null;
+    }
+    case TAG.game: {
+      const state = gameStates[v.getUint8(2)];
+      return state && data.byteLength === 7 ? { type: "game", game: { state, secondsLeft: u16(3), allowedSeconds: u16(5) } } : null;
     }
     default:
       return null;
@@ -117,7 +135,6 @@ export function explain(result: number, what: "resolution" | "frame rate" | "bit
 
 // ─── Choices ─────────────────────────────────────────────────────────────────
 
-const FRAME_RATES = [30, 60, 90, 120, 144, 165, 240];
 const BITRATES_KBPS = [2_000, 5_000, 8_000, 10_000, 15_000, 20_000, 25_000, 35_000, 50_000, 75_000, 100_000, 150_000];
 
 export const sameSize = (a: Size | null | undefined, b: Size | null | undefined) => !!a && !!b && a.width === b.width && a.height === b.height;
@@ -132,11 +149,8 @@ const names: Record<string, string> = { "1280x720": "720P (HD)", "1920x1080": "1
 export const sizeText = (s: Size) => `${s.width} × ${s.height}`;
 export const sizeLabel = (s: Size) => names[sizeId(s)] ?? sizeText(s);
 
-/** Frame rates the plan allows and the rig's display can run at this size. */
-export function frameRates(max: number | null, size: Size | null, modes: VideoMode[]) {
-  const limit = Math.min(max ?? 0, modes.find((m) => sameSize(m, size))?.maxHz ?? Infinity);
-  return FRAME_RATES.filter((f) => f <= limit);
-}
+/** Frame rates the plan allows and the rig's display really runs at this size. */
+export const frameRates = (max: number | null, size: Size | null, modes: VideoMode[]) => (modes.find((m) => sameSize(m, size))?.fps ?? []).filter((f) => f <= (max ?? 0));
 
 export const bitrates = (minKbps: number, maxKbps: number) => BITRATES_KBPS.filter((b) => b >= minKbps && b <= maxKbps);
 export const mbps = (kbps: number) => `${Number((kbps / 1000).toFixed(1))} Mbps`;

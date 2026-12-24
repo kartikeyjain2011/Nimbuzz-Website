@@ -29,13 +29,12 @@ const settings: SavedSetting[] = [
     { label: "1080P (Full HD)", value: "1920x1080" },
     { label: "1440P (2K)", value: "2560x1440", hint: "Performance" },
     { label: "2160P (4K)", value: "3840x2160", hint: "Performance" },
+    ...["1920x1200", "2560x1600", "2560x1080", "3440x1440"].map((size) => ({ label: sizeLabel(parseSize(size)!), value: size, hint: size === "1920x1200" ? "16:10" : "Performance" })),
   ]),
   savedSetting("fps", "FPS", "Choose your preferred frame rate for smoother gameplay.", "set-fps.png", [
     { label: "30 FPS", value: 30 },
     { label: "60 FPS", value: 60 },
-    { label: "120 FPS", value: 120, hint: "Performance" },
-    { label: "144 FPS", value: 144, hint: "Performance" },
-    { label: "240 FPS", value: 240, hint: "Performance" },
+    ...[90, 120, 144, 160, 165, 190, 240].map((fps) => ({ label: `${fps} FPS`, value: fps, hint: "Performance" })),
   ]),
   savedSetting("bitrateKbps", "Bitrate", "The most your connection should use. Auto follows your network.", "set-signal.png", [
     { label: "Auto", value: 0, hint: "Recommended" },
@@ -96,7 +95,7 @@ export function Dropdown({ setting, value, onChange, open, onOpenChange }: { set
         <ul
           role="listbox"
           aria-label={setting.title}
-          className="absolute top-[calc(100%+6px)] right-0 z-50 w-[190px] animate-[preview-in_220ms_cubic-bezier(0.16,1,0.3,1)_both] overflow-hidden rounded-[10px] bg-[#141414]/95 p-1 shadow-card outline outline-1 -outline-offset-1 outline-white/15 backdrop-blur-md"
+          className="absolute top-[calc(100%+6px)] right-0 z-50 w-[190px] animate-[preview-in_220ms_cubic-bezier(0.16,1,0.3,1)_both] max-h-[320px] overflow-y-auto rounded-[10px] bg-[#141414]/95 p-1 shadow-card outline outline-1 -outline-offset-1 outline-white/15 backdrop-blur-md"
         >
           {setting.options.map((o) => {
             const selected = o.value === value;

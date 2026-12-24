@@ -10,7 +10,7 @@ import { dashIcon } from "@/lib/dashboard";
 import { usePricing } from "../usePricing";
 import { useSubscription } from "../useSubscription";
 import { PlanGames } from "./PlanGames";
-import { FoundingBanner, PlanPrice } from "./PlanPrice";
+import { FoundingBanner, PlanPrice, TrialTeaser } from "./PlanPrice";
 import { Highlight, Icon, NimbusMark } from "../ui";
 import { PreLaunchNote } from "../waitlist/PreLaunchNote";
 
@@ -97,6 +97,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
       )}
 
       <FoundingBanner />
+      <TrialTeaser />
 
       <div className="mx-auto grid w-full max-w-[860px] gap-4 md:grid-cols-2">
         {plans.map((p) => (

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, apiEnabled, useApi, type QueueEntry, type RigSession } from "@/lib/api";
 import { sessionPicture } from "@/lib/stream/preferences";
 
-type Opts = { slug: string; region: string; launcher?: string; streamHref: string };
+type Opts = { slug: string; region: string; launcher?: string; streamHref: string; /** ₹99 trial pass → separate trial queue */ trial?: boolean };
 
 const POLL_MS = 3000;
 
@@ -18,7 +18,7 @@ const device = () => {
 };
 
 /** Real queue against the Nimbus API: join → poll → start session → go to the stream page. */
-export function useLiveQueue({ slug, region, launcher, streamHref }: Opts) {
+export function useLiveQueue({ slug, region, launcher, streamHref, trial }: Opts) {
   const api = useApi();
   const router = useRouter();
   const [entry, setEntry] = useState<QueueEntry | null>(null);
@@ -29,13 +29,13 @@ export function useLiveQueue({ slug, region, launcher, streamHref }: Opts) {
   useEffect(() => {
     if (!apiEnabled || joined.current) return;
     joined.current = true;
-    api<QueueEntry>("/queue", { method: "POST", body: { game: slug, region } })
+    api<QueueEntry>("/queue", { method: "POST", body: { game: slug, region, ...(trial && { trial: true }) } })
       .then(setEntry)
       .catch((e: unknown) => {
         const err = e as ApiError;
         setError({ message: err.message, code: err.body?.code as string | undefined, requiredPlan: err.body?.requiredPlan as string | undefined });
       });
-  }, [api, slug, region]);
+  }, [api, slug, region, trial]);
 
   useEffect(() => {
     if (!entry || entry.status !== "waiting") return;
@@ -52,12 +52,12 @@ export function useLiveQueue({ slug, region, launcher, streamHref }: Opts) {
     setStarting(true);
     try {
       const session = await api<RigSession>("/sessions", { method: "POST", body: { queueId: entry.id, launcher, ...sessionPicture(), device: device() } });
-      router.push(`${streamHref}?session=${session.id}`);
+      router.push(`${streamHref}?session=${session.id}${trial ? "&trial=1" : ""}`);
     } catch (e) {
       setError({ message: (e as Error).message });
       setStarting(false);
     }
-  }, [api, entry, launcher, router, streamHref]);
+  }, [api, entry, launcher, router, streamHref, trial]);
 
   const leave = useCallback(async () => {
     if (entry && (entry.status === "waiting" || entry.status === "ready")) await api(`/queue/${entry.id}`, { method: "DELETE" }).catch(() => {});

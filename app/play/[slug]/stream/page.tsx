@@ -5,7 +5,7 @@ import { StreamScreen } from "@/components/play/StreamScreen";
 import { gameHref } from "@/lib/gameDetail";
 import { getGameDetailLive as getGameDetail } from "@/lib/gameDetail.server";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ session?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ session?: string; trial?: string }> };
 
 const streamFrames: Record<string, string> = {
   "the-last-of-us-part-i": "/dasboard-images/tlou-stream.jpg",
@@ -19,11 +19,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function StreamPage({ params, searchParams }: Props) {
-  const { session } = await searchParams;
+  const { session, trial } = await searchParams;
   const { slug } = await params;
   const game = await getGameDetail(slug);
   if (!game) notFound();
-  await requirePlayAccess(slug, game.title);
+  const isTrial = trial === "1";
+  await requirePlayAccess(slug, game.title, { trial: isTrial });
 
-  return <StreamScreen title={game.title} logo={game.logo} fallbackFrame={streamFrames[slug] ?? game.backdrop} exitHref={gameHref(game.title)} sessionId={session} />;
+  return <StreamScreen title={game.title} logo={game.logo} fallbackFrame={streamFrames[slug] ?? game.backdrop} exitHref={isTrial ? "/trial" : gameHref(game.title)} sessionId={session} />;
 }

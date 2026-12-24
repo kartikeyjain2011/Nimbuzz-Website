@@ -53,7 +53,7 @@ describe("straight to the rig", () => {
   it("asks for an offer and answers it", async () => {
     const { on, signaling, socket } = await join("wss://ip-1.stream.test:8443/ws");
     expect(socket.url).toBe("wss://ip-1.stream.test:8443/ws?token=a%2Bb");
-    expect(socket.sent).toEqual([{ type: "ready", clientId: "s1", dynamicRange: "sdr" }]);
+    expect(socket.sent).toEqual([{ type: "ready", game: true, clientId: "s1", dynamicRange: "sdr" }]);
     socket.receive({ type: "offer", sdp: "v=0" });
     socket.receive({ type: "candidate", candidate: "candidate:1", sdpMid: 0, sdpMLineIndex: 0 });
     expect(on.offer).toHaveBeenCalledWith("v=0");

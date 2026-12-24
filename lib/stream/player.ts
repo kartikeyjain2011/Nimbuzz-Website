@@ -1,7 +1,7 @@
 import { InputCapture } from "./input";
 import { noPicture, PictureControl, type Picture, type PictureChoice } from "./pictureControl";
 import { createSignaling, type Signaling, type StreamDescriptor } from "./signaling";
-import { encodeStats } from "./video";
+import { decode, encodeStats, type GameStatus } from "./video";
 
 export type StreamStats = {
   fps: number;
@@ -27,9 +27,11 @@ export type PlayerState = {
   soundBlocked: boolean;
   picture: Picture;
   stats: StreamStats | null;
+  /** Null until the rig says so: older rigs don't watch for a game. */
+  game: GameStatus | null;
 };
 
-export const startState: PlayerState = { phase: "connecting", message: "", captured: false, gamepad: false, soundBlocked: false, picture: noPicture, stats: null };
+export const startState: PlayerState = { phase: "connecting", message: "", captured: false, gamepad: false, soundBlocked: false, picture: noPicture, stats: null, game: null };
 
 type Options = {
   sessionId: string;
@@ -137,7 +139,8 @@ export class StreamPlayer {
   private finish(phase: "failed" | "ended", message: string) {
     if (this.closed) return;
     this.close();
-    this.state = { ...startState, phase, message };
+    // the page still has to say why: `game` tells a session without a game from any other end
+    this.state = { ...startState, phase, message, game: this.state.game };
     this.opts.onChange(this.state);
   }
 
@@ -215,7 +218,13 @@ class Link {
       (picture) => on.change({ picture }),
       opts.picture,
     );
-    this.control.onmessage = (e) => e.data instanceof ArrayBuffer && this.picture.receive(e.data);
+    this.control.onmessage = (e) => {
+      if (!(e.data instanceof ArrayBuffer) || this.picture.receive(e.data)) return;
+      const m = decode(e.data);
+      if (m?.type !== "game") return;
+      on.change({ game: m.game });
+      if (m.game.state === "over") on.over("ended", "");
+    };
 
     this.keys = pc.createDataChannel("hid", { negotiated: true, id: CHANNEL.input });
     this.keys.binaryType = "arraybuffer";

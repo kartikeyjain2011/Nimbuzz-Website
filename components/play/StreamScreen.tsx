@@ -6,9 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "../ui";
 import { clock, hm, useUsage } from "../useUsage";
+import { TRIAL } from "@/lib/plans";
 import { mbps, sizeText } from "@/lib/stream/video";
 import { useRigStream, type RigStatus } from "./useRigStream";
+import { GameOverMark, GameWait } from "./GameWait";
 import { StreamSettings } from "./StreamSettings";
+import { useScreenHz } from "./useScreenHz";
 
 const icon = (file: string) => `/dashboard-icons/${file}`;
 
@@ -120,16 +123,26 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
     return e.key === "Escape" && !escForGame.current;
   };
   const rig = useRigStream({ sessionId, videoRef, keepKey, onNotice: showToast });
-  const { captured, stats, picture, soundBlocked } = rig.view;
+  const { captured, stats, picture, soundBlocked, game } = rig.view;
+  const screenHz = useScreenHz();
   const playing = rig.status === "streaming";
   const usage = useUsage();
   const mine = usage?.active && usage.active.sessionId === sessionId ? usage.active : null;
   // the API ended this session because the month's hours ran out (it's no longer the active one and nothing is left)
   const outOfHours = rig.live && !!usage && !mine && usage.liveRemaining <= 0 && rig.status !== "ended" && rig.status !== "failed";
-  const lowWarning = mine && usage && usage.liveRemaining > 0 && usage.liveRemaining <= 30 * 60 ? usage.liveRemaining : null;
-  const card = outOfHours
-    ? { title: "Monthly gaming hours used up", body: `This session ended because your ${Math.round((usage?.limitSeconds ?? 0) / 3600)} hours for this month are used. They reset on ${new Date(usage!.resetsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}.` }
-    : statusCopy[rig.status];
+  const isTrial = usage?.kind === "trial";
+  // trials always have < 30 min, so only warn in their last 2 minutes
+  const warnFrom = isTrial ? 2 * 60 : 30 * 60;
+  const lowWarning = mine && usage && usage.liveRemaining > 0 && usage.liveRemaining <= warnFrom ? usage.liveRemaining : null;
+  const trialOver = outOfHours && usage?.lastWasTrial && usage.lastEndReason === "trial_over";
+  const noGame = rig.status === "ended" && game?.state === "over";
+  const card = trialOver
+    ? { title: `Your ${TRIAL.minutes}-minute trial is over`, body: "Hope you enjoyed it! Get a plan for 100 gaming hours every month — founding prices for the first 2,000 members." }
+    : outOfHours
+      ? { title: "Monthly gaming hours used up", body: `This session ended because your ${Math.round((usage?.limitSeconds ?? 0) / 3600)} hours for this month are used. They reset on ${new Date(usage!.resetsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}.` }
+      : noGame
+        ? { title: "We couldn't find a running game", body: `No game was running on your rig for ${Math.round((game?.allowedSeconds ?? 0) / 60)} minutes, so this session has ended.` }
+        : statusCopy[rig.status];
   const leave = useCallback(async () => {
     await rig.end();
     router.push(exitHref);
@@ -204,7 +217,9 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
       />
       {lowWarning !== null && !card && (
         <div role="status" className="absolute top-[72px] left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/70 px-4 py-1.5 text-xs text-[#facc15] outline outline-1 -outline-offset-1 outline-[#facc15]/40 backdrop-blur">
-          {lowWarning <= 5 * 60 ? "Less than 5 minutes" : lowWarning <= 10 * 60 ? "Less than 10 minutes" : "Less than 30 minutes"} of gaming time left this month — save your game
+          {isTrial
+            ? `${clock(lowWarning)} of your trial left — the session ends automatically`
+            : `${lowWarning <= 5 * 60 ? "Less than 5 minutes" : lowWarning <= 10 * 60 ? "Less than 10 minutes" : "Less than 30 minutes"} of gaming time left this month — save your game`}
         </div>
       )}
       {card && (
@@ -213,6 +228,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
             {(rig.status === "booting" || rig.status === "connecting" || rig.status === "reconnecting") && (
               <span className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
             )}
+            {noGame && <GameOverMark />}
             <h2 className="text-lg text-white">{card.title}</h2>
             <p className="mt-1.5 text-sm text-[#D0D0D0]">{card.body}</p>
             {rig.detail && <p className="mt-2 font-mono text-[11px] break-all text-[#888]">{rig.detail}</p>}
@@ -222,8 +238,13 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
                 Try again
               </button>
             )}
+            {trialOver && (
+              <a href="/waitlist" className="mt-4 flex h-9 w-full items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+                See plans — from ₹4,719/year
+              </a>
+            )}
             <button type="button" onClick={leave} className="mt-4 h-8 w-full rounded-md bg-[#ED0C0C] text-xs font-bold text-white">
-              {rig.status === "ended" || outOfHours ? "Back to game" : "Leave & shut down rig"}
+              {trialOver ? "Back to Nimbus" : rig.status === "ended" || outOfHours ? "Back to game" : "Leave & shut down rig"}
             </button>
           </div>
         </div>
@@ -255,7 +276,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
               >
                 <span className="font-mono">{clock(usage.liveElapsed)}</span>
                 <span className="text-[#888]">·</span>
-                <span>{hm(usage.liveRemaining)} left</span>
+                <span>{isTrial ? `Trial · ${clock(usage.liveRemaining).slice(3)} left` : `${hm(usage.liveRemaining)} left`}</span>
               </span>
             )}
             {stats && (
@@ -299,6 +320,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
                   rows={[
                     { label: "Resolution", value: stats?.width ? sizeText(stats) : "—" },
                     { label: "FPS", value: stats ? `${stats.fps} of ${picture.fps ?? "—"}` : "—" },
+                    { label: "Your screen", value: screenHz ? `${screenHz} Hz` : "—" },
                     { label: "Bitrate", value: stats ? mbps(stats.bitrateKbps) : "—" },
                     { label: "Codec", value: stats?.codec || "—" },
                   ]}
@@ -339,15 +361,25 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
           <p className="mt-1.5 text-xs text-[#D0D0D0]">{captured ? "Press to free your mouse or hide the overlay" : "Press to show or hide the overlay"}</p>
         </div>
 
-        <nav className="absolute bottom-[31px] left-1/2 flex h-[46px] w-[min(360px,calc(100%-32px))] -translate-x-1/2 animate-[fade-in_500ms_ease-out_150ms_both] items-center justify-between overflow-hidden rounded-md bg-white/[0.03] px-3.5 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-md">
+        <nav className="absolute bottom-[31px] left-1/2 flex h-[46px] w-[min(436px,calc(100%-32px))] -translate-x-1/2 animate-[fade-in_500ms_ease-out_150ms_both] items-center justify-between overflow-hidden rounded-md bg-white/[0.03] px-3.5 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-md">
           <span aria-hidden className="pointer-events-none absolute -left-5 top-3 h-[182px] w-[472px] rounded-full bg-brand/20 blur-[100px]" />
           <Tool label={fullscreen ? "Exit Full Screen" : "Full Screen"} file="frame.png" onClick={toggleFullscreen} active={fullscreen} />
           <span aria-hidden className="h-6 w-px bg-white/30" />
           <Tool label="Screenshots" file="camera.png" onClick={screenshot} active={false} />
           <span aria-hidden className="h-6 w-px bg-white/30" />
+          <Tool label="Microphone" file="microphone.png" onClick={() => showToast("Voice chat isn't available yet")} active={false} />
+          <span aria-hidden className="h-6 w-px bg-white/30" />
           <Tool label="Settings" file="settings.png" onClick={openSettings} active={settingsOpen} />
         </nav>
       </div>
+
+      {playing && game && <GameWait title={title} game={game} small={captured || !overlay} />}
+
+      {playing && !overlay && statsOpen && stats && (
+        <p className="pointer-events-none absolute top-3 right-4 z-10 rounded bg-black/60 px-2 py-1 font-mono text-[11px] text-white tabular-nums">
+          <span className={picture.fps && stats.fps < picture.fps * 0.9 ? "text-[#facc15]" : "text-brand"}>{stats.fps} FPS</span> · {stats.pingMs} ms
+        </p>
+      )}
 
       {playing && !captured && !settingsOpen && (
         <p className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-black/70 px-4 py-2 text-xs outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur">
@@ -355,7 +387,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }
         </p>
       )}
 
-      {settingsOpen && <StreamSettings picture={picture} region={region} onPick={rig.setPicture} onClose={closeSettings} />}
+      {settingsOpen && <StreamSettings picture={picture} region={region} screenHz={screenHz} onPick={rig.setPicture} onClose={closeSettings} />}
 
       {toast && (
         <div role="status" className="absolute top-20 left-1/2 -translate-x-1/2 animate-[fade-in_300ms_ease-out_both] rounded-md bg-[rgba(0,12,29,0.9)] px-4 py-2 text-xs outline outline-1 -outline-offset-1 outline-white/30">

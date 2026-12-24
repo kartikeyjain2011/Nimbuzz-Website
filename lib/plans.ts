@@ -1,5 +1,8 @@
 /** Current plans + retired ids that existing subscriptions may still carry. Keep in sync with the API's common/plans.ts. */
-export type PlanId = "standard" | "performance" | "basic" | "pro" | "premium" | "ultimate";
+export type PlanId = "standard" | "performance" | "trial" | "basic" | "pro" | "premium" | "ultimate";
+
+/** ₹99 trial pack (GST included): one session of TRIAL.minutes on Standard-tier games. Mirrors the API's TRIAL. */
+export const TRIAL = { price: 99, minutes: 10, validDays: 30 } as const;
 export type ActivePlanId = "standard" | "performance";
 
 /** Billing is yearly only (older subscriptions may still be 1/3/6 months). */
@@ -38,7 +41,7 @@ export const plans = [
 export type Plan = (typeof plans)[number];
 
 /** What a plan unlocks; retired plans map onto the current two (old Pro/Premium/Ultimate ≈ Performance). */
-const RANK: Record<PlanId, number> = { basic: 0, standard: 0, pro: 1, premium: 1, ultimate: 1, performance: 1 };
+const RANK: Record<PlanId, number> = { basic: 0, standard: 0, trial: 0, pro: 1, premium: 1, ultimate: 1, performance: 1 };
 export const tier = (id: PlanId) => RANK[id];
 export const currentPlan = (id: PlanId): ActivePlanId => (RANK[id] >= 1 ? "performance" : "standard");
 export const planById = (id: PlanId): Plan => plans.find((p) => p.id === currentPlan(id))!;

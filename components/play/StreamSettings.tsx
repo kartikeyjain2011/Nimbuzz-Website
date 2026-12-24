@@ -69,7 +69,7 @@ function Select({ value, options, onChange, label, disabled }: { value: string; 
 type Row = { title: string; description: string; icon: string; value: string; options: Option[]; onChange: (v: string) => void };
 
 /** What this rig offers right now, not a fixed list: it depends on the plan and on the rig's display. */
-function useRows(picture: Picture, region: string, onPick: (choice: Partial<PictureChoice>) => void): Row[] {
+function useRows(picture: Picture, region: string, screenHz: number | null, onPick: (choice: Partial<PictureChoice>) => void): Row[] {
   const saved = usePreferences();
   const { size, sizes, fps, maxFps, bitrate } = picture;
   const limit = String(bitrate?.limitKbps ?? "");
@@ -82,7 +82,7 @@ function useRows(picture: Picture, region: string, onPick: (choice: Partial<Pict
       icon: "set-monitor.png",
       value: saved.size === "screen" ? "screen" : size ? sizeId(size) : "",
       options: sizes.length
-        ? [{ value: "screen", label: "Fit this screen" }, ...[...sizes].sort((a, b) => a.width * a.height - b.width * b.height).map((m) => ({ value: sizeId(m), label: sizeLabel(m), hint: `${m.maxHz} FPS` }))]
+        ? [{ value: "screen", label: "Fit this screen" }, ...[...sizes].sort((a, b) => a.width * a.height - b.width * b.height).map((m) => ({ value: sizeId(m), label: sizeLabel(m), hint: `${Math.max(...m.fps)} FPS` }))]
         : [],
       onChange: (v) => {
         savePreferences({ size: v });
@@ -91,7 +91,7 @@ function useRows(picture: Picture, region: string, onPick: (choice: Partial<Pict
     },
     {
       title: "FPS",
-      description: "Choose your preferred frame rate for smoother gameplay.",
+      description: `Choose your preferred frame rate for smoother gameplay.${screenHz && fps && fps > screenHz ? ` Your screen shows ${screenHz} of them.` : ""}`,
       icon: "set-fps.png",
       value: String(fps ?? ""),
       options: frameRates(maxFps, size, sizes).map((f) => ({ value: String(f), label: `${f} FPS` })),
@@ -120,12 +120,14 @@ function useRows(picture: Picture, region: string, onPick: (choice: Partial<Pict
 type StreamSettingsProps = {
   picture: Picture;
   region: string;
+  /** What the player's own screen can show; null while it isn't known. */
+  screenHz: number | null;
   onPick: (choice: Partial<PictureChoice>) => void;
   onClose: () => void;
 };
 
-export function StreamSettings({ picture, region, onPick, onClose }: StreamSettingsProps) {
-  const rows = useRows(picture, region, onPick);
+export function StreamSettings({ picture, region, screenHz, onPick, onClose }: StreamSettingsProps) {
+  const rows = useRows(picture, region, screenHz, onPick);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);

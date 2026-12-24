@@ -5,7 +5,7 @@ import { QueueScreen } from "@/components/play/QueueScreen";
 import { gameHref } from "@/lib/gameDetail";
 import { getGameDetailLive as getGameDetail } from "@/lib/gameDetail.server";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ region?: string; launcher?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ region?: string; launcher?: string; trial?: string }> };
 
 const queueBackdrops: Record<string, string> = {
   "the-last-of-us-part-i": "/dasboard-images/tlou-queue.jpg",
@@ -19,11 +19,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function QueuePage({ params, searchParams }: Props) {
-  const { region, launcher } = await searchParams;
+  const { region, launcher, trial } = await searchParams;
   const { slug } = await params;
   const game = await getGameDetail(slug);
   if (!game) notFound();
-  await requirePlayAccess(slug, game.title);
+  const isTrial = trial === "1";
+  await requirePlayAccess(slug, game.title, { trial: isTrial });
 
-  return <QueueScreen title={game.title} logo={game.logo} backdrop={queueBackdrops[slug] ?? game.backdrop} backHref={gameHref(game.title)} streamHref={`/play/${slug}/stream`} slug={slug} region={region} launcher={launcher} />;
+  return (
+    <QueueScreen
+      title={game.title}
+      logo={game.logo}
+      backdrop={queueBackdrops[slug] ?? game.backdrop}
+      backHref={isTrial ? "/trial" : gameHref(game.title)}
+      streamHref={`/play/${slug}/stream`}
+      slug={slug}
+      region={region}
+      launcher={launcher}
+      trial={isTrial}
+    />
+  );
 }

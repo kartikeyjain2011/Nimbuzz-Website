@@ -73,7 +73,11 @@ export function useRigStream({ sessionId, videoRef, keepKey, onNotice }: Options
       },
       picture: preferredPicture,
       keepKey: (e) => events.current.keepKey(e),
-      onChange: setView,
+      onChange: (next) => {
+        setView(next);
+        // the rig is about to close the session itself; the API still has to give the machine back
+        if (next.phase === "ended" && next.game?.state === "over") void api(`/sessions/${sessionId}/end`, { method: "POST", body: { reason: "game_not_started" } }).catch(() => {});
+      },
       onNotice: (m) => events.current.onNotice(m),
     });
     player.current = p;
@@ -81,7 +85,7 @@ export function useRigStream({ sessionId, videoRef, keepKey, onNotice }: Options
       p.close();
       player.current = null;
     };
-  }, [live, up, sessionId, load, videoRef]);
+  }, [api, live, up, sessionId, load, videoRef]);
 
   const setPicture = useCallback((choice: Partial<PictureChoice>) => player.current?.setPicture(choice), []);
   const playSound = useCallback(() => void player.current?.playSound(), []);

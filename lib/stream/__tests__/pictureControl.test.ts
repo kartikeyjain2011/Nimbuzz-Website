@@ -16,7 +16,7 @@ function setup(saved: PictureChoice = { size: { width: 1920, height: 1080 }, fps
   /** What a rig sends when the channel opens, in its order. */
   const open = () => {
     control.receive(fpsState(60, 240, 60, 0, RESULT.unchanged));
-    control.receive(modes([1920, 1080, 240], [3840, 2160, 120]));
+    control.receive(modes([1920, 1080, [60, 120, 240]], [3840, 2160, [60, 120]]));
     control.receive(sizeState([1920, 1080], [1920, 1080], 0, RESULT.unchanged));
     control.receive(bitrateState(0, 0, RESULT.unchanged));
   };

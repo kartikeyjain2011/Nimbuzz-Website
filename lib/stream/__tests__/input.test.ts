@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the tests reach into private state */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ControllerAttachmentProtocolVersion,
@@ -760,6 +761,7 @@ describe("gamepad lease lifecycle", () => {
     const { capture, sent, types } = setup();
     const event = (extra: object) => ({ preventDefault: () => undefined, ...extra });
     capture.requestPointerLock = () => undefined;
+    capture.opts.target.focus = () => undefined;
     capture.onMouseUp(event({ button: 0 }));
     capture.onKeyUp(event({ code: "Escape", key: "Escape" }));
     expect(sent).toHaveLength(0);
@@ -768,6 +770,19 @@ describe("gamepad lease lifecycle", () => {
     capture.onBlur();
     capture.onMouseUp(event({ button: 2 }));
     expect(types()).toEqual([InputMsgType.MOUSE_BUTTON_DOWN, InputMsgType.MOUSE_BUTTON_UP]);
+  });
+
+  it("leaves the page its own keys, pressed and released", () => {
+    const { capture, sent } = setup();
+    const kept: string[] = [];
+    const event = (code: string) => ({ code, key: code, preventDefault: () => kept.push(code) });
+    capture.opts.keepKey = (e: { code: string }) => e.code === "Escape";
+    capture.onKeyDown(event("Escape"));
+    capture.onKeyUp(event("Escape"));
+    expect([sent.length, kept]).toEqual([0, []]);
+    capture.onKeyDown(event("KeyW"));
+    capture.onKeyUp(event("KeyW"));
+    expect([sent.length, kept]).toEqual([2, ["KeyW", "KeyW"]]);
   });
 });
 
