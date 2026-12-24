@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { stores } from "@/lib/gameDetail";
+import { usePreferences } from "@/lib/stream/preferences";
 import { Icon } from "../ui";
 
 type Server = { id: string; city: string; country: string; region: string; ping: number; quality: string; flag: string };
@@ -115,7 +116,8 @@ function Heading({ title, subtitle, dashed = false }: { title: string; subtitle:
 }
 
 function ServerPicker({ onConnect }: { onConnect: (server: Server) => void }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const { region } = usePreferences();
+  const [selected, setSelected] = useState<string | null>(() => servers.find((s) => s.city.toLowerCase() === region)?.id ?? null);
   const chosen = servers.find((s) => s.id === selected);
 
   return (

@@ -1,45 +1,61 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { defaults, savePreferences, usePreferences, type StreamPreferences } from "@/lib/stream/preferences";
+import { mbps, parseSize, sizeLabel } from "@/lib/stream/video";
 import { Icon } from "../ui";
 import { rowClass, SettingsIconTile } from "./SettingsView";
 
 export type Setting = { id: string; title: string; desc: string; icon: string; options: { value: string; hint?: string }[]; initial: string };
 
-const settings: Setting[] = [
-  {
-    id: "resolution",
-    title: "Resolution",
-    desc: "Set the streaming resolution for the best balance of quality and performance.",
-    icon: "/dashboard-icons/set-monitor.png",
-    options: [{ value: "720P (HD)" }, { value: "1080P (Full HD)" }, { value: "1440P (2K)", hint: "Pro" }, { value: "2160P (4K)", hint: "Premium" }],
-    initial: "1080P (Full HD)",
-  },
-  {
-    id: "fps",
-    title: "FPS",
-    desc: "Choose your preferred frame rate for smoother gameplay.",
-    icon: "/dashboard-icons/set-fps.png",
-    options: [{ value: "30 FPS" }, { value: "60 FPS" }, { value: "120 FPS", hint: "Pro" }, { value: "240 FPS", hint: "Ultimate" }],
-    initial: "60 FPS",
-  },
-  {
-    id: "bitrate",
-    title: "Bitrate",
-    desc: "Adjust the video quality based on your internet connection.",
-    icon: "/dashboard-icons/set-signal.png",
-    options: [{ value: "Auto", hint: "Recommended" }, { value: "15 Mbps" }, { value: "25 Mbps" }, { value: "50 Mbps" }, { value: "75 Mbps" }],
-    initial: "Auto",
-  },
-  {
-    id: "server",
-    title: "Server Preference",
-    desc: "Select a preferred server region for lower latency.",
-    icon: "/dashboard-icons/set-server.png",
-    options: [{ value: "Auto (Best)", hint: "Lowest ping" }, { value: "Mumbai", hint: "18 ms" }, { value: "Chennai", hint: "26 ms" }, { value: "Dubai", hint: "54 ms" }, { value: "Singapore", hint: "72 ms" }],
-    initial: "Auto (Best)",
-  },
+type SavedSetting = Setting & { key: keyof StreamPreferences; choices: { label: string; value: string | number; hint?: string }[] };
+
+const savedSetting = (key: keyof StreamPreferences, title: string, desc: string, icon: string, choices: SavedSetting["choices"]): SavedSetting => ({
+  id: key,
+  key,
+  title,
+  desc,
+  icon: `/dashboard-icons/${icon}`,
+  choices,
+  options: choices.map((c) => ({ value: c.label, hint: c.hint })),
+  initial: choices.find((c) => c.value === defaults[key])!.label,
+});
+
+/** Starting point for every game. While playing, the stream's own settings offer everything the rig can do. */
+const settings: SavedSetting[] = [
+  savedSetting("size", "Resolution", "Set the streaming resolution for the best balance of quality and performance.", "set-monitor.png", [
+    { label: "Fit this screen", value: "screen" },
+    { label: "720P (HD)", value: "1280x720" },
+    { label: "1080P (Full HD)", value: "1920x1080" },
+    { label: "1440P (2K)", value: "2560x1440", hint: "Performance" },
+    { label: "2160P (4K)", value: "3840x2160", hint: "Performance" },
+  ]),
+  savedSetting("fps", "FPS", "Choose your preferred frame rate for smoother gameplay.", "set-fps.png", [
+    { label: "30 FPS", value: 30 },
+    { label: "60 FPS", value: 60 },
+    { label: "120 FPS", value: 120, hint: "Performance" },
+    { label: "144 FPS", value: 144, hint: "Performance" },
+    { label: "240 FPS", value: 240, hint: "Performance" },
+  ]),
+  savedSetting("bitrateKbps", "Bitrate", "The most your connection should use. Auto follows your network.", "set-signal.png", [
+    { label: "Auto", value: 0, hint: "Recommended" },
+    ...[5, 10, 15, 25, 50, 75, 100].map((m) => ({ label: `${m} Mbps`, value: m * 1000 })),
+  ]),
+  savedSetting("region", "Server Preference", "Select a preferred server region for lower latency.", "set-server.png", [
+    { label: "Auto (Best)", value: "auto" },
+    { label: "Mumbai", value: "mumbai" },
+    { label: "Dubai", value: "dubai" },
+  ]),
 ];
+
+/** A choice made while playing can be one that isn't in the short list above. */
+function currentLabel(s: SavedSetting, value: string | number) {
+  const choice = s.choices.find((c) => c.value === value);
+  if (choice) return choice.label;
+  if (s.key === "fps") return `${value} FPS`;
+  if (s.key === "bitrateKbps") return mbps(Number(value));
+  return s.key === "size" ? sizeLabel(parseSize(String(value))!) : s.initial;
+}
 
 export function Dropdown({ setting, value, onChange, open, onOpenChange }: { setting: Setting; value: string; onChange: (v: string) => void; open: boolean; onOpenChange: (o: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -114,7 +130,7 @@ export function Dropdown({ setting, value, onChange, open, onOpenChange }: { set
 }
 
 export function GamingSettings() {
-  const [values, setValues] = useState(() => Object.fromEntries(settings.map((s) => [s.id, s.initial])));
+  const saved = usePreferences();
   const [open, setOpen] = useState<string | null>(null);
 
   return (
@@ -135,8 +151,8 @@ export function GamingSettings() {
             </span>
             <Dropdown
               setting={s}
-              value={values[s.id]}
-              onChange={(v) => setValues((prev) => ({ ...prev, [s.id]: v }))}
+              value={currentLabel(s, saved[s.key])}
+              onChange={(v) => savePreferences({ [s.key]: s.choices.find((c) => c.label === v)!.value })}
               open={open === s.id}
               onOpenChange={(o) => setOpen(o ? s.id : null)}
             />

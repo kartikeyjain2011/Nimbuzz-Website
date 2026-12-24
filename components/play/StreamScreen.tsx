@@ -6,41 +6,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "../ui";
 import { clock, hm, useUsage } from "../useUsage";
+import { mbps, sizeText } from "@/lib/stream/video";
 import { useRigStream, type RigStatus } from "./useRigStream";
-import { StreamSettings, defaultStreamSettings, resolutionOptions, type StreamSettingsValue } from "./StreamSettings";
+import { StreamSettings } from "./StreamSettings";
 
 const icon = (file: string) => `/dashboard-icons/${file}`;
-
-type Stats = { fps: number; ping: number; loss: number };
 
 type StreamScreenProps = {
   title: string;
   logo?: string;
-  /** Shown until a WebRTC MediaStream is attached to the video element. */
+  /** Shown until the rig sends its picture. */
   fallbackFrame: string;
   exitHref: string;
   /** Nimbus API session id (from the queue). Without it the screen runs in demo mode. */
   sessionId?: string;
-  region?: string;
-  gpu?: string;
 };
-
-const jitter = (base: number, spread: number) => base + (Math.random() - 0.5) * spread;
-
-function useLiveStats(targetFps: number, basePing: number): Stats {
-  const [stats, setStats] = useState<Stats>({ fps: targetFps - 0.8, ping: basePing, loss: 0.1 });
-  useEffect(() => {
-    const id = setInterval(() => {
-      setStats({
-        fps: Math.round(Math.min(targetFps, jitter(targetFps - 0.8, 1.6)) * 10) / 10,
-        ping: Math.round(jitter(basePing, 14)),
-        loss: Math.max(0, Math.round(jitter(0.1, 0.16) * 10) / 10),
-      });
-    }, 1500);
-    return () => clearInterval(id);
-  }, [targetFps, basePing]);
-  return stats;
-}
 
 function useElapsed() {
   const [seconds, setSeconds] = useState(0);
@@ -70,22 +50,78 @@ function StatGroup({ title, rows }: { title: string; rows: { label: string; valu
   );
 }
 
+function Tool({ label, file, onClick, active }: { label: string; file: string; onClick: () => void; active: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`group relative flex items-center gap-1 rounded px-1 py-1 text-xs transition-colors ${active ? "text-brand" : "text-white hover:text-brand"}`}
+    >
+      <Icon name={icon(file)} className="size-4 transition-transform duration-300 group-hover:scale-110" />
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+}
+
 const panel = "overflow-hidden rounded-md bg-[rgba(0,12,29,0.8)] outline-2 -outline-offset-2 outline-white/40 backdrop-blur-md";
 
 const statusCopy: Record<RigStatus, { title: string; body: string } | null> = {
   demo: null,
   streaming: null,
   booting: { title: "Booting your rig", body: "Starting a GPU machine on Nimbus Cloud. This usually takes under a minute." },
-  connecting: { title: "Connecting to your rig", body: "Your machine is up. Negotiating the video stream…" },
-  "no-video": { title: "Rig is running — waiting for video", body: "The machine is up but its streaming agent hasn't sent video yet." },
+  connecting: { title: "Connecting to your rig", body: "Your machine is up. Starting the video stream…" },
+  reconnecting: { title: "Reconnecting", body: "Your game is still running. Hold on…" },
   failed: { title: "Couldn't start the stream", body: "Something went wrong starting your machine." },
   ended: { title: "Session ended", body: "Your rig has been shut down." },
 };
 
-export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, region = "Mumbai", gpu = "RTX 4090" }: StreamScreenProps) {
+/** Keyboard Lock (Chrome, Edge): in full screen the game also gets Esc, Alt+Tab and the Windows key. */
+const lockKeyboard = () => (navigator as Navigator & { keyboard?: { lock?: () => Promise<void> } }).keyboard?.lock?.();
+
+function saveFrame(video: HTMLVideoElement, name: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d")?.drawImage(video, 0, 0);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${name} ${new Date().toLocaleString("sv-SE").replaceAll(":", ".")}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  });
+}
+
+export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId }: StreamScreenProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const router = useRouter();
-  const rig = useRigStream(sessionId, videoRef);
+  const [overlay, setOverlay] = useState(true);
+  const [statsOpen, setStatsOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const escForGame = useRef(false);
+
+  const showToast = useCallback((message: string) => setToast(message), []);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const keepKey = (e: KeyboardEvent) => {
+    if (settingsOpen || (e.ctrlKey && e.key.toLowerCase() === "i")) return true;
+    // a focused button gets its own keys; clicking the picture gives them back to the game
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused !== videoRef.current) return true;
+    return e.key === "Escape" && !escForGame.current;
+  };
+  const rig = useRigStream({ sessionId, videoRef, keepKey, onNotice: showToast });
+  const { captured, stats, picture, soundBlocked } = rig.view;
+  const playing = rig.status === "streaming";
   const usage = useUsage();
   const mine = usage?.active && usage.active.sessionId === sessionId ? usage.active : null;
   // the API ended this session because the month's hours ran out (it's no longer the active one and nothing is left)
@@ -98,37 +134,43 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
     await rig.end();
     router.push(exitHref);
   }, [rig, router, exitHref]);
-  const [settings, setSettings] = useState<StreamSettingsValue>(defaultStreamSettings);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const activeRegion = settings.server === "auto" ? region : settings.server;
-  const resolution = resolutionOptions.find((r) => r.value === settings.resolution) ?? resolutionOptions[1];
-  const stats = useLiveStats(Number(settings.fps), activeRegion === "Dubai" ? 78 : 51);
+  const region = rig.session?.region.name ?? "—";
   const duration = useElapsed();
 
-  const [overlay, setOverlay] = useState(true);
-  const [statsOpen, setStatsOpen] = useState(true);
-  const [fullscreen, setFullscreen] = useState(false);
-  const [micOn, setMicOn] = useState(false);
-  const [flash, setFlash] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-
-  const showToast = (message: string) => {
-    setToast(message);
-    setTimeout(() => setToast(null), 2200);
+  const { release } = rig;
+  const openSettings = () => {
+    release();
+    setSettingsOpen(true);
   };
-
-  const toggleFullscreen = useCallback(async () => {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.getElementById("stream-root")?.requestFullscreen();
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    videoRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    const onChange = () => setFullscreen(!!document.fullscreenElement);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key.toLowerCase() === "i") {
-        e.preventDefault();
-        setOverlay((o) => !o);
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        await document.getElementById("stream-root")?.requestFullscreen();
+        await lockKeyboard()?.then(() => (escForGame.current = true));
       }
+    } catch {
+      showToast("This browser doesn't allow full screen here");
+    }
+    videoRef.current?.focus();
+  }, [showToast]);
+
+  useEffect(() => {
+    const onChange = () => {
+      setFullscreen(!!document.fullscreenElement);
+      if (!document.fullscreenElement) escForGame.current = false;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.shiftKey || e.key.toLowerCase() !== "i") return;
+      e.preventDefault();
+      // the overlay is only useful with a mouse pointer
+      if (!overlay) release();
+      setOverlay(!overlay);
     };
     document.addEventListener("fullscreenchange", onChange);
     window.addEventListener("keydown", onKey);
@@ -136,36 +178,17 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       document.removeEventListener("fullscreenchange", onChange);
       window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [overlay, release]);
 
-  const screenshot = () => {
+  const screenshot = useCallback(() => {
+    const video = videoRef.current;
+    video?.focus();
+    if (!video?.videoWidth) return showToast("There's no picture to save yet");
+    saveFrame(video, title);
     setFlash(true);
     setTimeout(() => setFlash(false), 350);
-    showToast("Screenshot saved to your library");
-  };
-
-  const toggleMic = async () => {
-    if (micOn) {
-      setMicOn(false);
-      showToast("Microphone muted");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices?.getUserMedia({ audio: true });
-      stream?.getTracks().forEach((t) => t.stop());
-      setMicOn(true);
-      showToast("Microphone on");
-    } catch {
-      showToast("Microphone permission denied");
-    }
-  };
-
-  const tools = [
-    { label: fullscreen ? "Exit Full Screen" : "Full Screen", file: "frame.png", onClick: toggleFullscreen, active: fullscreen },
-    { label: "Screenshots", file: "camera.png", onClick: screenshot, active: false },
-    { label: "Microphone", file: "microphone.png", onClick: toggleMic, active: micOn },
-    { label: "Settings", file: "settings.png", onClick: () => setSettingsOpen(true), active: settingsOpen },
-  ];
+    showToast("Screenshot saved to your downloads");
+  }, [showToast, title]);
 
   return (
     <div id="stream-root" className="relative h-svh w-full overflow-hidden bg-black text-white select-none">
@@ -174,20 +197,9 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
         ref={videoRef}
         autoPlay
         playsInline
-        muted={!rig.live}
         tabIndex={0}
-        onKeyDown={(e) => rig.status === "streaming" && rig.sendInput({ kind: "key", action: "down", code: e.code })}
-        onKeyUp={(e) => rig.status === "streaming" && rig.sendInput({ kind: "key", action: "up", code: e.code })}
-        onMouseDown={(e) => rig.status === "streaming" && rig.sendInput({ kind: "mouse", action: "down", button: e.button })}
-        onMouseUp={(e) => rig.status === "streaming" && rig.sendInput({ kind: "mouse", action: "up", button: e.button })}
-        onMouseMove={(e) => {
-          if (rig.status !== "streaming") return;
-          const r = e.currentTarget.getBoundingClientRect();
-          rig.sendInput({ kind: "mouse", action: "move", x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, dx: e.movementX, dy: e.movementY });
-        }}
-        onWheel={(e) => rig.status === "streaming" && rig.sendInput({ kind: "wheel", dx: e.deltaX, dy: e.deltaY })}
-        onContextMenu={(e) => rig.live && e.preventDefault()}
-        className={`absolute inset-0 size-full object-cover outline-none transition-opacity duration-700 ${rig.status === "streaming" || !rig.live ? "opacity-100" : "opacity-0"}`}
+        onPointerDown={rig.playSound}
+        className={`absolute inset-0 size-full bg-black object-contain outline-none transition-opacity duration-700 ${playing ? "opacity-100" : "pointer-events-none opacity-0"}`}
         aria-label={`${title} game stream`}
       />
       {lowWarning !== null && !card && (
@@ -198,20 +210,25 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       {card && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="w-full max-w-[380px] animate-[preview-in_400ms_cubic-bezier(0.16,1,0.3,1)_both] rounded-md bg-white/[0.04] p-6 text-center outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-xl">
-            {(rig.status === "booting" || rig.status === "connecting") && (
+            {(rig.status === "booting" || rig.status === "connecting" || rig.status === "reconnecting") && (
               <span className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
             )}
             <h2 className="text-lg text-white">{card.title}</h2>
             <p className="mt-1.5 text-sm text-[#D0D0D0]">{card.body}</p>
             {rig.detail && <p className="mt-2 font-mono text-[11px] break-all text-[#888]">{rig.detail}</p>}
             {rig.session?.vmName && <p className="mt-1 text-[11px] text-[#888]">Rig: {rig.session.vmName} · {rig.session.region.name}</p>}
+            {rig.status === "failed" && rig.session?.status === "running" && (
+              <button type="button" onClick={() => window.location.reload()} className="mt-4 h-8 w-full rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+                Try again
+              </button>
+            )}
             <button type="button" onClick={leave} className="mt-4 h-8 w-full rounded-md bg-[#ED0C0C] text-xs font-bold text-white">
               {rig.status === "ended" || outOfHours ? "Back to game" : "Leave & shut down rig"}
             </button>
           </div>
         </div>
       )}
-      <div className={`pointer-events-none absolute inset-0 bg-black/35 transition-opacity duration-500 ${overlay ? "opacity-100" : "opacity-0"}`} />
+      <div className={`pointer-events-none absolute inset-0 bg-black/35 transition-opacity duration-500 ${overlay && !captured ? "opacity-100" : "opacity-0"}`} />
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-white transition-opacity duration-300 ${flash ? "opacity-70" : "opacity-0"}`} />
 
       <div className={`transition-opacity duration-500 ${overlay ? "opacity-100" : "pointer-events-none opacity-0"}`}>
@@ -241,10 +258,12 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
                 <span>{hm(usage.liveRemaining)} left</span>
               </span>
             )}
-            <span className="hidden h-8 items-center rounded-md bg-white/[0.03] px-3.5 text-xs tabular-nums outline outline-1 -outline-offset-1 outline-white/10 sm:flex">
-              <span className="mr-2 size-1.5 animate-pulse rounded-full bg-brand" />
-              {stats.ping} ms · {Math.round(stats.fps)} FPS · {resolution.value === "2160" ? "4K" : `${resolution.value}P`}
-            </span>
+            {stats && (
+              <span className="hidden h-8 items-center rounded-md bg-white/[0.03] px-3.5 text-xs tabular-nums outline outline-1 -outline-offset-1 outline-white/10 sm:flex">
+                <span className="mr-2 size-1.5 animate-pulse rounded-full bg-brand" />
+                {stats.pingMs} ms · {stats.fps} FPS · {stats.height === 2160 ? "4K" : `${stats.height}P`}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setStatsOpen((s) => !s)}
@@ -278,24 +297,26 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
                 <StatGroup
                   title="Stream"
                   rows={[
-                    { label: "Resolution", value: resolution.size },
-                    { label: "FPS", value: `${stats.fps.toFixed(1)} FPS` },
+                    { label: "Resolution", value: stats?.width ? sizeText(stats) : "—" },
+                    { label: "FPS", value: stats ? `${stats.fps} of ${picture.fps ?? "—"}` : "—" },
+                    { label: "Bitrate", value: stats ? mbps(stats.bitrateKbps) : "—" },
+                    { label: "Codec", value: stats?.codec || "—" },
                   ]}
                 />
                 <hr />
                 <StatGroup
                   title="Network"
                   rows={[
-                    { label: "Ping", value: `${stats.ping} ms` },
-                    { label: "Packet Loss", value: `${stats.loss.toFixed(1)}%`, accent: stats.loss < 0.5 },
+                    { label: "Ping", value: stats ? `${stats.pingMs} ms` : "—" },
+                    { label: "Packet Loss", value: stats ? `${stats.lossPct.toFixed(1)}%` : "—", accent: !!stats && stats.lossPct < 0.5 },
                   ]}
                 />
                 <hr />
                 <StatGroup
                   title="Server"
                   rows={[
-                    { label: "Region", value: activeRegion },
-                    { label: "GPU", value: gpu },
+                    { label: "Region", value: region },
+                    { label: "Rig", value: rig.session?.vmName ?? "—" },
                   ]}
                 />
                 <hr />
@@ -315,38 +336,26 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
           <p className="text-xs font-medium">
             <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-display">Ctrl+I</kbd>
           </p>
-          <p className="mt-1.5 text-xs text-[#D0D0D0]">Press to show or hide the overlay</p>
+          <p className="mt-1.5 text-xs text-[#D0D0D0]">{captured ? "Press to free your mouse or hide the overlay" : "Press to show or hide the overlay"}</p>
         </div>
 
-        <nav className="absolute bottom-[31px] left-1/2 flex h-[46px] w-[min(436px,calc(100%-32px))] -translate-x-1/2 animate-[fade-in_500ms_ease-out_150ms_both] items-center justify-between overflow-hidden rounded-md bg-white/[0.03] px-3.5 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-md">
+        <nav className="absolute bottom-[31px] left-1/2 flex h-[46px] w-[min(360px,calc(100%-32px))] -translate-x-1/2 animate-[fade-in_500ms_ease-out_150ms_both] items-center justify-between overflow-hidden rounded-md bg-white/[0.03] px-3.5 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-md">
           <span aria-hidden className="pointer-events-none absolute -left-5 top-3 h-[182px] w-[472px] rounded-full bg-brand/20 blur-[100px]" />
-          {tools.map((t, i) => (
-            <div key={t.file} className="relative flex items-center">
-              {i > 0 && <span aria-hidden className="mr-2 h-6 w-px bg-white/30 sm:mr-3" />}
-              <button
-                type="button"
-                onClick={t.onClick}
-                aria-pressed={t.active}
-                className={`group flex items-center gap-1 rounded px-1 py-1 text-xs transition-colors ${t.active ? "text-brand" : "text-white hover:text-brand"}`}
-              >
-                <Icon name={icon(t.file)} className="size-4 transition-transform duration-300 group-hover:scale-110" />
-                <span className="hidden sm:inline">{t.label}</span>
-              </button>
-            </div>
-          ))}
+          <Tool label={fullscreen ? "Exit Full Screen" : "Full Screen"} file="frame.png" onClick={toggleFullscreen} active={fullscreen} />
+          <span aria-hidden className="h-6 w-px bg-white/30" />
+          <Tool label="Screenshots" file="camera.png" onClick={screenshot} active={false} />
+          <span aria-hidden className="h-6 w-px bg-white/30" />
+          <Tool label="Settings" file="settings.png" onClick={openSettings} active={settingsOpen} />
         </nav>
       </div>
 
-      {settingsOpen && (
-        <StreamSettings
-          value={settings}
-          onChange={(next) => {
-            setSettings(next);
-            showToast("Stream settings updated");
-          }}
-          onClose={() => setSettingsOpen(false)}
-        />
+      {playing && !captured && !settingsOpen && (
+        <p className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-black/70 px-4 py-2 text-xs outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur">
+          {soundBlocked ? "Click to play with sound" : "Click to play with mouse and keyboard"}
+        </p>
       )}
+
+      {settingsOpen && <StreamSettings picture={picture} region={region} onPick={rig.setPicture} onClose={closeSettings} />}
 
       {toast && (
         <div role="status" className="absolute top-20 left-1/2 -translate-x-1/2 animate-[fade-in_300ms_ease-out_both] rounded-md bg-[rgba(0,12,29,0.9)] px-4 py-2 text-xs outline outline-1 -outline-offset-1 outline-white/30">

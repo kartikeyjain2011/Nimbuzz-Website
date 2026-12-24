@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, apiEnabled, useApi, type QueueEntry, type RigSession } from "@/lib/api";
+import { sessionPicture } from "@/lib/stream/preferences";
 
 type Opts = { slug: string; region: string; launcher?: string; streamHref: string };
 
@@ -50,7 +51,7 @@ export function useLiveQueue({ slug, region, launcher, streamHref }: Opts) {
     if (!entry) return;
     setStarting(true);
     try {
-      const session = await api<RigSession>("/sessions", { method: "POST", body: { queueId: entry.id, launcher, device: device() } });
+      const session = await api<RigSession>("/sessions", { method: "POST", body: { queueId: entry.id, launcher, ...sessionPicture(), device: device() } });
       router.push(`${streamHref}?session=${session.id}`);
     } catch (e) {
       setError({ message: (e as Error).message });

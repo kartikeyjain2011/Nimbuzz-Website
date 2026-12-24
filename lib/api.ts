@@ -2,6 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { useCallback } from "react";
+import type { StreamDescriptor } from "./stream/signaling";
 
 /** Nimbus API (NestJS backend). Unset = website runs in demo mode. */
 export const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
@@ -64,7 +65,7 @@ export type RigSession = {
   fps?: number | null;
   vmName?: string | null;
   region: { id: string; name: string };
-  stream: { url: string | null; signalingUrl: string; token: string } | null;
+  stream: StreamDescriptor | null;
 };
 
 export type ApiGame = {
