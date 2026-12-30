@@ -61,12 +61,13 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
     return () => clearTimeout(id);
   }, [demoPosition, live.enabled]);
 
-  const position = live.enabled ? (live.entry?.position ?? startPosition) : demoPosition;
-  if (live.enabled && live.entry && firstPosition === null) setFirstPosition(Math.max(1, live.entry.position));
+  const joining = live.enabled && !live.entry;
+  const position = live.enabled ? (live.entry?.position ?? 0) : demoPosition;
+  if (live.enabled && live.entry && firstPosition === null) setFirstPosition(Math.max(1, live.entry.position || 1));
   const ready = live.enabled ? live.entry?.status === "ready" : position <= 0;
-  const base = live.enabled ? (firstPosition ?? 1) : startPosition;
-  const progress = ready ? 100 : Math.round(((base - position) / base) * 100);
-  const waitLabel = live.enabled && live.entry ? `~ ${live.entry.etaMinutes} min` : formatWait(position);
+  const base = live.enabled ? (firstPosition ?? Math.max(1, position)) : startPosition;
+  const progress = joining ? 8 : ready ? 100 : Math.min(100, Math.round(((base - position) / Math.max(1, base)) * 100));
+  const waitLabel = joining ? "Checking" : live.enabled && live.entry ? `~ ${live.entry.etaMinutes} min` : formatWait(position);
 
   useEffect(() => {
     if (!ready || !notify || typeof Notification === "undefined") return;
@@ -90,13 +91,18 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
         <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover opacity-50" />
         <section className="relative w-full max-w-[381px] rounded-md bg-white/[0.03] p-6 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-xl">
           <h1 className="text-xl text-white">
-            {needsPlan ? "A plan is needed to play" : live.error.code === "HOURS_EXHAUSTED" ? "You're out of gaming hours this month" : live.error.code === "ALREADY_PLAYING" ? "You're already playing" : "Couldn't join the queue"}
+            {needsPlan ? "A plan is needed to play" : live.error.code === "HOURS_EXHAUSTED" ? "You're out of gaming hours this month" : live.error.code === "GAME_NOT_READY" ? "This game isn't ready to play" : live.error.code === "ALREADY_PLAYING" ? "You're already playing" : live.error.code === "NOT_OWNED" ? "You don't own this game yet" : live.error.code === "LINK_STORE" ? "Link your Steam account first" : live.error.code === "LIBRARY_PRIVATE" ? "We can't see your Steam games" : live.error.code === "TOO_MANY_TRIES" ? "Take a short break" : "Couldn't join the queue"}
           </h1>
           <p className="mt-2 text-sm text-[#D0D0D0]">{live.error.message}</p>
           <div className="mt-4 flex gap-2">
             {needsPlan && (
               <Link href={`/dashboard/subscription?plan=${live.error.requiredPlan ?? "standard"}&game=${encodeURIComponent(title)}`} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
                 See plans
+              </Link>
+            )}
+            {(live.error.code === "LINK_STORE" || live.error.code === "LIBRARY_PRIVATE") && (
+              <Link href="/dashboard/settings/account#stores" className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+                Steam settings
               </Link>
             )}
             <Link href={backHref} className="flex h-8 flex-1 items-center justify-center rounded-md text-xs font-bold text-white outline outline-1 -outline-offset-1 outline-white/20">
@@ -137,7 +143,7 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
               <p className="text-xs font-medium tracking-wider text-[#888] uppercase">{title}</p>
             )}
             <div className="flex items-center justify-between gap-3">
-              <h1 className="text-xl leading-5 text-white">{ready ? "Your machine is ready" : "You’re in the queue"}</h1>
+              <h1 className="text-xl leading-5 text-white">{joining ? "Joining the queue" : ready ? "Your machine is ready" : "You’re in the queue"}</h1>
               <button
                 type="button"
                 onClick={toggleNotify}
@@ -161,7 +167,7 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <StatRow iconFile="trophy.png" label="Position" value={ready ? "You're up!" : `#${String(position).padStart(2, "0")}`} />
+            <StatRow iconFile="trophy.png" label="Position" value={joining ? "Joining" : ready ? "You're up!" : `#${String(position).padStart(2, "0")}`} />
             <StatRow iconFile="time.png" label="Estimated wait" value={ready ? "Now" : waitLabel} />
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#333338]" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Queue progress">
               <div className="h-full rounded-full bg-[linear-gradient(90deg,#16A34A_0%,#4ADE80_100%)] transition-[width] duration-700 ease-snap" style={{ width: `${progress}%` }} />

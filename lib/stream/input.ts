@@ -25,6 +25,9 @@
  *                                u8 strong, u8 weak (received on "hid-state")
  */
 
+import { applySettings, readPad } from "../controller/pad";
+import { getControllerPreferences } from "../controller/preferences";
+
 export const InputMsgType = {
   KEY_DOWN: 1,
   KEY_UP: 2,
@@ -773,7 +776,11 @@ export interface InputCaptureOptions {
   /** Element that receives pointer/keyboard focus (the video surface). */
   target: HTMLElement;
   /** Keys the page keeps for itself, such as the overlay shortcut. */
+  /** Asked at a click: may it lock the mouse? A sign-in form is used with a free one. Left out = yes. */
+  lockPointer?: () => boolean;
   keepKey?: (e: KeyboardEvent) => boolean;
+  /** Is it the game's turn with the controllers? Left out = always. Otherwise they are at rest there, but stay plugged in. */
+  pads?: () => boolean;
   /** Called on real player input, for the server-side idle timer. */
   onActivity?: () => void;
   /** Reflects pointer-lock state so the UI can prompt the player. */
@@ -849,19 +856,6 @@ const GAMEPAD_RUMBLE_RENEW_MS = 4_500;
 const GAMEPAD_RUMBLE_CHANGE_MS = 16;
 const GAMEPAD_RUMBLE_OFF = { strong: 0, weak: 0, sequence: 0, at: 0 };
 
-/** Exact values, no dead zone: games have their own, made for the raw stick. */
-function readGamepadAnalog(pad: Gamepad): GamepadAnalog {
-  const axis = (i: number) => {
-    const value = pad.axes[i];
-    return Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0;
-  };
-  const trigger = (i: number) => {
-    const { pressed, value } = pad.buttons[i];
-    return Math.max(0, Math.min(1, value || (pressed ? 1 : 0)));
-  };
-  return [axis(0), axis(1), axis(2), axis(3), trigger(6), trigger(7)];
-}
-
 function sameGamepadAnalog(a: GamepadAnalog, b: GamepadAnalog | null): boolean {
   return b !== null && a.every((value, i) => value === b[i]);
 }
@@ -926,6 +920,7 @@ export class InputCapture {
   private gamepadPollTimer: ReturnType<typeof setTimeout> | undefined;
   private gamepadLeaseTimer: number | null = null;
   private gamepadPollFaulted = false;
+  private padsForGame = true;
   private readonly pressedKeys = new Set<string>();
   /** Server button ids the guest currently sees as held. */
   private readonly pressedMouseButtons = new Set<number>();
@@ -1125,8 +1120,9 @@ export class InputCapture {
     const { rumble, vibration } = state;
     const wanted = state.phase === "attached" && document.visibilityState === "visible" &&
       now - rumble.at < GAMEPAD_RUMBLE_TIMEOUT_MS;
-    const strong = wanted ? rumble.strong : 0;
-    const weak = wanted ? rumble.weak : 0;
+    const strength = getControllerPreferences().vibration / 100;
+    const strong = wanted ? Math.round(rumble.strong * strength) : 0;
+    const weak = wanted ? Math.round(rumble.weak * strength) : 0;
     const off = !strong && !weak;
     const age = now - vibration.since;
     if (strong === vibration.strong && weak === vibration.weak) {
@@ -1154,7 +1150,7 @@ export class InputCapture {
     e.preventDefault();
     // preventDefault also stops focus from moving here, and Space would press a focused toolbar button.
     this.opts.target.focus({ preventScroll: true });
-    if (!this.isPointerLocked) this.requestPointerLock();
+    if (!this.isPointerLocked && (this.opts.lockPointer?.() ?? true)) this.requestPointerLock();
     const button = BROWSER_TO_SERVER_BUTTON[e.button];
     if (button === undefined) return;
     this.pressedMouseButtons.add(button);
@@ -1240,6 +1236,33 @@ export class InputCapture {
     this.releaseAllKeys();
     this.releaseAllMouseButtons();
   };
+
+  /** The machine's mouse, moved by a controller: a place on its screen (0 to 1), the left button, the wheel. */
+  point(x: number, y: number): void {
+    this.opts.send(encodeMouseMove(InputMsgType.MOUSE_MOVE_ABS, x, y));
+    this.markActivity();
+  }
+
+  press(down: boolean): void {
+    const button = BROWSER_TO_SERVER_BUTTON[0];
+    if (down) this.pressedMouseButtons.add(button);
+    else if (!this.pressedMouseButtons.delete(button)) return;
+    this.opts.send(encodeMouseButton(down ? InputMsgType.MOUSE_BUTTON_DOWN : InputMsgType.MOUSE_BUTTON_UP, button));
+    this.markActivity();
+  }
+
+  wheel(by: number): void {
+    this.opts.send(encodeMouseWheel(0, by));
+    this.markActivity();
+  }
+
+  /** One key of a keyboard on the screen: down and up again, with Shift around it where a real one needs it. */
+  tap(code: string, shift = false): void {
+    const keys = [...(shift ? ["ShiftLeft"] : []), code].map((c) => toKeyboardWireInfo(c, ""));
+    for (const k of keys) this.opts.send(encodeKey(InputMsgType.KEY_DOWN, k.virtualKey, k.scanCode, k.extended));
+    for (const k of keys.reverse()) this.opts.send(encodeKey(InputMsgType.KEY_UP, k.virtualKey, k.scanCode, k.extended));
+    this.markActivity();
+  }
 
   /** Hands mouse and keyboard back to the page. Controllers stay plugged in. */
   release(): void {
@@ -1584,7 +1607,10 @@ export class InputCapture {
     try {
       for (const [index, state] of this.gamepadSlots) this.updateVibration(index, state);
       // A hidden page has released everything and must not press it again.
-      const pads = document.visibilityState === "visible" ? navigator.getGamepads?.() ?? [] : [];
+      const mine = this.opts.pads?.() ?? true;
+      if (this.padsForGame && !mine) this.neutralizeGamepads();
+      this.padsForGame = mine;
+      const pads = mine && document.visibilityState === "visible" ? navigator.getGamepads?.() ?? [] : [];
       for (const pad of pads) {
         if (!pad) continue;
         const lease = this.registerGamepad(pad);
@@ -1603,16 +1629,17 @@ export class InputCapture {
           this.gamepadState.set(pad.index, sent);
         }
 
+        // exact values as long as the player sets no dead zone: games have their own, made for the raw stick
+        const { buttons: held, analog } = applySettings(readPad(pad), getControllerPreferences());
         const steady = Boolean(this.opts.stateChannel?.());
         // An older server refuses the touchpad click and everything after it.
         const buttons = Math.min(pad.buttons.length, steady ? 18 : 17);
         for (let i = 0; i < buttons; i++) {
           if (i === 6 || i === 7) continue; // triggers, sent with the sticks
-          const { pressed } = pad.buttons[i];
+          const pressed = held[i];
           if (pressed !== sent.buttons[i]) this.sendGamepadButton(lease, sent, i, pressed);
         }
 
-        const analog = readGamepadAnalog(pad);
         const interval = steady ? GAMEPAD_ANALOG_MS : GAMEPAD_ANALOG_ORDERED_MS;
         // Timers can fire a little early.
         if (performance.now() - sent.analogAt >= interval - 1 &&

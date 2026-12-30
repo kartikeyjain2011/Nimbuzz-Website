@@ -53,7 +53,7 @@ export class PictureControl {
   /** True when the message was about the picture. */
   receive(data: ArrayBuffer): boolean {
     const m = decode(data);
-    if (!m || m.type === "game") return false;
+    if (!m || m.type === "game" || m.type === "seat") return false;
 
     if (m.type === "modes") {
       this.publish({ sizes: m.modes });

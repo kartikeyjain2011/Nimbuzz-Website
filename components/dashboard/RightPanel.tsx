@@ -1,13 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { dashIcon, player, recentlyPlayed } from "@/lib/dashboard";
+import { dashIcon, player } from "@/lib/dashboard";
+import { ago } from "@/lib/gameCatalog";
 import { Icon } from "../ui";
 import { ChevronIcon, CollapseIcon } from "./icons";
 import { useLaunch } from "./Launcher";
+import { useLibrary } from "./Library";
 
 export function RightPanel({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const launch = useLaunch();
+  const { recent, ready } = useLibrary();
   const xpPct = Math.round((player.xp / player.xpGoal) * 100);
 
   return (
@@ -66,19 +69,20 @@ export function RightPanel({ open, onToggle }: { open: boolean; onToggle: () => 
         <section className="flex flex-col gap-4">
           <p className="px-2 text-xs text-[#E9E8EB]">Recently Played</p>
           <ul className="flex flex-col gap-3">
-            {recentlyPlayed.map((game, i) => (
+            {ready && !recent.length && <li className="px-1.5 text-xs text-[#888]">Games you play show up here.</li>}
+            {recent.slice(0, 4).map((game, i) => (
               <li
-                key={game.title}
+                key={game.slug}
                 style={{ animationDelay: `${200 + i * 90}ms` }}
                 className="group flex animate-[slide-in_600ms_cubic-bezier(0.16,1,0.3,1)_both] items-center justify-between rounded-md p-1.5 transition-colors hover:bg-white/5"
               >
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="relative size-[45px] shrink-0 overflow-hidden rounded-[3px] bg-white">
-                    <Image src={game.image} alt="" fill sizes="45px" className="object-contain p-1 transition-transform duration-500 group-hover:scale-110" />
+                  <span className="relative size-[45px] shrink-0 overflow-hidden rounded-[3px] bg-white/10">
+                    {game.image && <Image src={game.image} alt="" fill sizes="45px" className="object-cover transition-transform duration-500 group-hover:scale-110" />}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-base text-white">{game.title}</p>
-                    <p className="text-[10px] leading-5 text-[#888]">Last Played {game.lastPlayed}</p>
+                    <p className="text-[10px] leading-5 text-[#888]">Last Played {ago(game.lastPlayed!)}</p>
                   </div>
                 </div>
                 <button type="button" onClick={() => launch(game.title)} aria-label={`Resume ${game.title}`} className="flex size-6 shrink-0 items-center justify-center rounded-[4.4px] bg-brand text-white shadow-[0_0_36px_1.5px_rgba(22,163,74,0.28)] transition-transform group-hover:scale-110">

@@ -13,6 +13,8 @@
  *   rig → browser  0xCE [ver][result][limit][target][min][max u32][seq u32]           23 B
  *   rig → browser  0xCF [ver 2][count u8]{[width u16][height u16][n u8][fps u16 × n]}
  *   rig → browser  0xD0 [ver][state u8][seconds left u16][seconds allowed u16]         7 B, every second
+ *   rig → browser  0xCA [ver][state u8]                                                3 B
+ *                  state: 1 starting, 2 launcher open, 3 game running, 4 game closed
  */
 
 export type Size = { width: number; height: number };
@@ -20,7 +22,7 @@ export type Size = { width: number; height: number };
 export type VideoMode = Size & { fps: number[] };
 
 const VERSION = 1;
-const TAG = { stats: 0xc5, setFps: 0xc8, fps: 0xc9, setSize: 0xcb, size: 0xcc, setBitrate: 0xcd, bitrate: 0xce, modes: 0xcf, game: 0xd0 } as const;
+const TAG = { stats: 0xc5, setFps: 0xc8, fps: 0xc9, seat: 0xca, setSize: 0xcb, size: 0xcc, setBitrate: 0xcd, bitrate: 0xce, modes: 0xcf, game: 0xd0 } as const;
 
 export const RESULT = { applied: 1, clamped: 2, unchanged: 3, unsupported: 64, busy: 65, stale: 66, protocol: 67, failed: 68 } as const;
 
@@ -29,7 +31,12 @@ export type RigMessage =
   | { type: "fps"; result: number; requested: number; active: number; max: number; displayHz: number; seq: number }
   | { type: "bitrate"; result: number; limitKbps: number; targetKbps: number; minKbps: number; maxKbps: number; seq: number }
   | { type: "modes"; modes: VideoMode[] }
-  | { type: "game"; game: GameStatus };
+  | { type: "game"; game: GameStatus }
+  | { type: "seat"; room: SeatRoom };
+
+/** Where the session room is. Older rigs never send this. */
+export type SeatRoom = "starting" | "launcher" | "playing" | "exited";
+const seatRooms: Record<number, SeatRoom> = { 1: "starting", 2: "launcher", 3: "playing", 4: "exited" };
 
 /** Whether the rig sees a game running. Without one, the session ends when the time is up. */
 export type GameStatus = { state: "waiting" | "running" | "over"; secondsLeft: number; allowedSeconds: number };
@@ -110,6 +117,10 @@ export function decode(data: ArrayBuffer): RigMessage | null {
       const state = gameStates[v.getUint8(2)];
       return state && data.byteLength === 7 ? { type: "game", game: { state, secondsLeft: u16(3), allowedSeconds: u16(5) } } : null;
     }
+    case TAG.seat: {
+      const room = seatRooms[v.getUint8(2)];
+      return room && data.byteLength === 3 ? { type: "seat", room } : null;
+    }
     default:
       return null;
   }
@@ -151,6 +162,18 @@ export const sizeLabel = (s: Size) => names[sizeId(s)] ?? sizeText(s);
 
 /** Frame rates the plan allows and the rig's display really runs at this size. */
 export const frameRates = (max: number | null, size: Size | null, modes: VideoMode[]) => (modes.find((m) => sameSize(m, size))?.fps ?? []).filter((f) => f <= (max ?? 0));
+
+/** The most an automatic stream spends on this picture. The rig has the same table (sdk/video/PictureBitrate.h). */
+export function pictureCeiling(size: Size | null, fps: number | null): number {
+  const pixels = size ? size.width * size.height : 0;
+  if (!pixels) return Infinity;
+  const rate = fps ?? 60;
+  const qhd = pixels <= 3840 * 1600;
+  if (rate > 121) return qhd ? 55_000 : 65_000;
+  if (pixels <= 1280 * 800) return rate > 61 ? 25_000 : 15_000;
+  if (pixels <= 1920 * 1200) return rate > 61 ? 35_000 : 25_000;
+  return qhd ? 35_000 : 45_000;
+}
 
 export const bitrates = (minKbps: number, maxKbps: number) => BITRATES_KBPS.filter((b) => b >= minKbps && b <= maxKbps);
 export const mbps = (kbps: number) => `${Number((kbps / 1000).toFixed(1))} Mbps`;

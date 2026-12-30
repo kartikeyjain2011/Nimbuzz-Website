@@ -13,3 +13,4 @@ export const fpsState = (fps: number, max: number, hz: number, seq: number, resu
 export const bitrateState = (limit: number, seq: number, result = 1) => wire(0xce, 1, result, u32(limit), u32(20_000), u32(1_000), u32(150_000), u32(seq));
 export const modes = (...list: [number, number, number[]][]) => wire(0xcf, 2, list.length, ...list.map(([w, h, fps]) => [...u16(w), ...u16(h), fps.length, ...fps.flatMap(u16)]));
 export const gameState = (state: number, left: number, allowed = 300) => wire(0xd0, 1, state, u16(left), u16(allowed));
+export const seatState = (state: number) => wire(0xca, 1, state);

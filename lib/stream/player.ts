@@ -1,7 +1,11 @@
+import { AdaptivePicture, initialPicture, type LivePicture } from "./adaptivePicture";
+import { DeviceLoad, lightKbps, smaller } from "./deviceLoad";
 import { InputCapture } from "./input";
-import { noPicture, PictureControl, type Picture, type PictureChoice } from "./pictureControl";
+import { delivery } from "./linkBudget";
+import type { PictureChoice } from "./pictureControl";
+import { between, type StreamQuality, type Totals } from "./quality";
 import { createSignaling, type Signaling, type StreamDescriptor } from "./signaling";
-import { decode, encodeStats, type GameStatus } from "./video";
+import { decode, encodeStats, type GameStatus, type SeatRoom, type Size } from "./video";
 
 export type StreamStats = {
   fps: number;
@@ -25,13 +29,17 @@ export type PlayerState = {
   gamepad: boolean;
   /** The browser won't play sound until the player clicks. */
   soundBlocked: boolean;
-  picture: Picture;
+  picture: LivePicture;
   stats: StreamStats | null;
   /** Null until the rig says so: older rigs don't watch for a game. */
   game: GameStatus | null;
+  /** Null until the game seat says so: preparing, launcher, in game, or closed. */
+  room: SeatRoom | null;
+  /** This device can't keep up, and this smaller picture would help. The player decides. */
+  offer: Size | null;
 };
 
-export const startState: PlayerState = { phase: "connecting", message: "", captured: false, gamepad: false, soundBlocked: false, picture: noPicture, stats: null, game: null };
+export const startState: PlayerState = { phase: "connecting", message: "", captured: false, gamepad: false, soundBlocked: false, picture: initialPicture, stats: null, game: null, room: null, offer: null };
 
 type Options = {
   sessionId: string;
@@ -41,6 +49,10 @@ type Options = {
   picture: () => PictureChoice;
   /** Keys the page keeps for itself instead of sending them to the game. */
   keepKey: (e: KeyboardEvent) => boolean;
+  /** May a click give the mouse to the game? Left out = yes. */
+  lockMouse?: () => boolean;
+  /** Is it the game's turn with the controllers? Left out = always. */
+  pads?: () => boolean;
   onChange: (state: PlayerState) => void;
   onNotice: (message: string) => void;
 };
@@ -60,6 +72,8 @@ export class StreamPlayer {
   private link: Link | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private attempt = 0;
+  /** They said no to a smaller picture: not asked again in this session. */
+  private refused = false;
   private giveUpAt = Date.now() + FIRST_CONNECT_MS;
 
   constructor(private readonly opts: Options) {
@@ -68,6 +82,45 @@ export class StreamPlayer {
 
   setPicture(choice: Partial<PictureChoice>) {
     this.link?.picture.request(choice);
+  }
+
+  /** Their answer to the offer of a smaller picture. */
+  answerOffer(yes: boolean) {
+    const { offer } = this.state;
+    if (yes && offer) this.setPicture({ size: offer });
+    this.refused ||= !yes;
+    this.publish({ offer: null });
+  }
+
+  /** The device shows clearly fewer frames than it gets: first a lighter stream, and if that isn't enough a smaller picture. */
+  private tooMuch(stats: StreamStats) {
+    const { picture } = this.state;
+    const light = lightKbps(stats.height);
+    if (picture.bitrate?.selectedKbps === 0 && picture.bitrate.limitKbps > light && stats.bitrateKbps > light) {
+      this.link?.picture.lighten(light);
+      return this.opts.onNotice("Your device was falling behind, so we made the stream lighter.");
+    }
+    const offer = this.refused || this.state.offer ? null : smaller(picture.size, picture.sizes);
+    if (offer) this.publish({ offer });
+  }
+
+  /** What arrived since the last time this was asked, and the frame rate the rig was set to. Null = nothing measured. */
+  takeQuality(): StreamQuality | null {
+    const quality = this.link?.takeQuality();
+    const targetFps = this.state.picture.fps;
+    return quality ? { ...quality, ...(targetFps && { targetFps }) } : null;
+  }
+
+  /** What this stream got through the line since the last time this was asked, for the API that sees all streams on it. */
+  takeLink() {
+    const { picture, stats } = this.state;
+    const got = this.link?.takeLink();
+    return got && picture.fps && stats?.height ? { ...got, targetFps: Math.round(picture.fps), height: stats.height } : null;
+  }
+
+  /** The part of the line this stream may use. Null = it has the line to itself. */
+  shareLine(share: { capKbps: number; version: number } | null) {
+    this.link?.picture.shareLine(share);
   }
 
   /** Browsers may refuse sound until the player clicks; the picture then plays without it. */
@@ -84,6 +137,14 @@ export class StreamPlayer {
     }
     this.publish({ soundBlocked: video.muted });
   }
+
+  /** The machine's mouse and keys, for a player who holds a controller or a phone. */
+  readonly hand = {
+    point: (x: number, y: number) => this.link?.input?.point(x, y),
+    press: (down: boolean) => this.link?.input?.press(down),
+    wheel: (by: number) => this.link?.input?.wheel(by),
+    tap: (code: string, shift: boolean) => this.link?.input?.tap(code, shift),
+  };
 
   /** Gives mouse and keyboard back to the page and lets go of every held key. */
   release() {
@@ -109,6 +170,7 @@ export class StreamPlayer {
 
     const link: Link = new Link(this.opts, stream, {
       change: (patch) => this.link === link && this.publish(patch),
+      tooMuch: (stats) => this.link === link && this.tooMuch(stats),
       connected: () => {
         if (this.link !== link) return;
         this.attempt = 0;
@@ -132,7 +194,7 @@ export class StreamPlayer {
     if (wasPlaying) this.giveUpAt = Date.now() + RECONNECT_MS;
     if (Date.now() > this.giveUpAt) return this.finish("failed", message);
     const phase = wasPlaying || this.state.phase === "reconnecting" ? "reconnecting" : "connecting";
-    this.publish({ phase, message, captured: false, gamepad: false, stats: null, picture: noPicture });
+    this.publish({ phase, message, captured: false, gamepad: false, stats: null, picture: initialPicture });
     this.retry = setTimeout(() => void this.connect(), Math.min(5000, 1000 * ++this.attempt));
   }
 
@@ -140,7 +202,7 @@ export class StreamPlayer {
     if (this.closed) return;
     this.close();
     // the page still has to say why: `game` tells a session without a game from any other end
-    this.state = { ...startState, phase, message, game: this.state.game };
+    this.state = { ...startState, phase, message, game: this.state.game, room: this.state.room };
     this.opts.onChange(this.state);
   }
 
@@ -155,6 +217,7 @@ export class StreamPlayer {
 
 type LinkEvents = {
   change: (patch: Partial<PlayerState>) => void;
+  tooMuch: (stats: StreamStats) => void;
   connected: () => void;
   unstable: () => void;
   lost: (message: string) => void;
@@ -163,7 +226,7 @@ type LinkEvents = {
 
 /** A single connection. When it breaks it is thrown away: a dead WebRTC connection can't be resumed. */
 class Link {
-  readonly picture: PictureControl;
+  readonly picture: AdaptivePicture;
   input: InputCapture | null = null;
 
   private readonly pc: RTCPeerConnection;
@@ -177,7 +240,12 @@ class Link {
   private early: (RTCIceCandidateInit | null)[] = [];
   private statsTimer: ReturnType<typeof setInterval> | undefined;
   private readonly timeout: ReturnType<typeof setTimeout>;
-  private last = { bytes: 0, at: 0, lost: 0, received: 0 };
+  private last: RTCInboundRtpStreamStats | null = null;
+  /** The totals at the last check-in, and the newest ones. */
+  private from: Totals | null = null;
+  private now: Totals | null = null;
+  private readonly load = new DeviceLoad();
+  private line = { ms: 0, kbits: 0, lost: 0, packets: 0 };
 
   constructor(
     private readonly opts: Options,
@@ -213,7 +281,7 @@ class Link {
 
     this.control = pc.createDataChannel("control", { negotiated: true, id: CHANNEL.control });
     this.control.binaryType = "arraybuffer";
-    this.picture = new PictureControl(
+    this.picture = new AdaptivePicture(
       (data) => this.control.readyState === "open" && this.control.send(data),
       (picture) => on.change({ picture }),
       opts.picture,
@@ -221,6 +289,11 @@ class Link {
     this.control.onmessage = (e) => {
       if (!(e.data instanceof ArrayBuffer) || this.picture.receive(e.data)) return;
       const m = decode(e.data);
+      if (m?.type === "seat") {
+        on.change({ room: m.room });
+        if (m.room === "exited") on.over("ended", "The game closed, so this session has ended.");
+        return;
+      }
       if (m?.type !== "game") return;
       on.change({ game: m.game });
       if (m.game.state === "over") on.over("ended", "");
@@ -260,6 +333,20 @@ class Link {
     if (this.opts.video.srcObject === this.media) this.opts.video.srcObject = null;
   }
 
+  takeLink() {
+    const { ms, kbits, lost, packets } = this.line;
+    if (ms < 900 || packets < 20) return null;
+    this.line = { ms: 0, kbits: 0, lost: 0, packets: 0 };
+    return { goodputKbps: Math.round((kbits * 1000) / ms), lossPercent: Math.round((lost / packets) * 10_000) / 100 };
+  }
+
+  /** What arrived since the last time this was asked. */
+  takeQuality(): StreamQuality | null {
+    const quality = this.from && this.now && between(this.from, this.now);
+    if (quality) this.from = this.now;
+    return quality;
+  }
+
   private async answer(sdp: string) {
     try {
       await this.pc.setRemoteDescription({ type: "offer", sdp });
@@ -297,6 +384,8 @@ class Link {
       },
       stateChannel: () => (this.sticks?.readyState === "open" ? this.sticks : null),
       keepKey: this.opts.keepKey,
+      lockPointer: this.opts.lockMouse,
+      pads: this.opts.pads,
       onPointerLockChange: (captured) => this.on.change({ captured }),
       onGamepadChange: (gamepad) => this.on.change({ gamepad }),
       onGamepadError: this.opts.onNotice,
@@ -308,28 +397,45 @@ class Link {
     const report = await this.pc.getStats().catch(() => null);
     if (!report || this.pc.connectionState !== "connected") return;
     const stats: StreamStats = { fps: 0, pingMs: 0, lossPct: 0, jitterMs: 0, bitrateKbps: 0, width: 0, height: 0, codec: "", freezes: 0 };
+    let roundTrips = 0;
+    let answers = 0;
+    let totals: Omit<Totals, "roundTrips" | "answers"> | null = null;
+    let tooMuch = false;
     report.forEach((s) => {
-      if (s.type === "candidate-pair" && s.state === "succeeded" && s.nominated) stats.pingMs = Math.round((s.currentRoundTripTime ?? 0) * 1000);
+      if (s.type === "candidate-pair" && s.state === "succeeded" && s.nominated) {
+        stats.pingMs = Math.round((s.currentRoundTripTime ?? 0) * 1000);
+        roundTrips = s.totalRoundTripTime ?? 0;
+        answers = s.responsesReceived ?? 0;
+      }
       if (s.type !== "inbound-rtp" || s.kind !== "video") return;
-      stats.fps = Math.round(s.framesPerSecond ?? 0);
+      const sample = delivery(this.last, s);
+      this.last = s;
+      stats.fps = sample?.fps ?? Math.round(s.framesPerSecond ?? 0);
       stats.jitterMs = Math.round((s.jitter ?? 0) * 1000);
       stats.freezes = s.freezeCount ?? 0;
       stats.width = s.frameWidth ?? 0;
       stats.height = s.frameHeight ?? 0;
       stats.codec = String(report.get(s.codecId)?.mimeType ?? "").split("/")[1] ?? "";
 
-      const now = { bytes: s.bytesReceived ?? 0, at: s.timestamp, lost: s.packetsLost ?? 0, received: s.packetsReceived ?? 0 };
-      if (this.last.at && now.at > this.last.at) {
-        stats.bitrateKbps = Math.round(((now.bytes - this.last.bytes) * 8) / (now.at - this.last.at));
-        // over the last second: an average since the start would hide a burst that just began
-        const lost = Math.max(0, now.lost - this.last.lost);
-        const total = lost + Math.max(0, now.received - this.last.received);
-        stats.lossPct = total ? (lost / total) * 100 : 0;
+      if (sample) {
+        stats.bitrateKbps = sample.bitrateKbps;
+        stats.lossPct = sample.lossPct;
+        const l = this.line;
+        this.line = { ms: l.ms + sample.elapsedMs, kbits: l.kbits + (sample.bitrateKbps * sample.elapsedMs) / 1000, lost: l.lost + (sample.packets * sample.lossPct) / 100, packets: l.packets + sample.packets };
+        if (this.control.readyState === "open") this.picture.observe(sample);
+      } else {
+        this.from = null;
       }
-      this.last = now;
+      tooMuch = this.load.add({ received: s.framesReceived ?? 0, decoded: s.framesDecoded ?? 0, dropped: s.framesDropped ?? 0, lossPct: stats.lossPct, hidden: document.hidden });
+      totals = { at: s.timestamp, frames: s.framesDecoded ?? 0, bytes: s.bytesReceived ?? 0, received: s.packetsReceived ?? 0, lost: s.packetsLost ?? 0, freezes: stats.freezes, jitterMs: stats.jitterMs, width: stats.width, height: stats.height, codec: stats.codec };
     });
+    if (totals) {
+      this.now = { ...(totals as Totals), roundTrips, answers };
+      this.from ??= this.now;
+    }
     if (this.control.readyState === "open") this.control.send(encodeStats(stats));
     this.on.change({ stats });
+    if (tooMuch) this.on.tooMuch(stats);
   }
 }
 

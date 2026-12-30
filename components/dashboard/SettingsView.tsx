@@ -67,6 +67,7 @@ const sections: { title: string; desc: string; icon: ReactNode; href?: string }[
     ),
   },
   { title: "Gaming", desc: "Manage streaming and gaming preferences.", href: "/dashboard/settings/gaming", icon: <Icon name={dashIcon("famicons_game-controller")} className="size-[22px]" /> },
+  { title: "Controller", desc: "Test your controller, set up its buttons, sticks and vibration.", href: "/dashboard/settings/controller", icon: <Icon name="/dashboard-icons/famicons_game-controller-outline.svg" className="size-[22px]" /> },
   { title: "Audio", desc: "Adjust game volume, microphone, and voice chat.", href: "/dashboard/settings/audio", icon: <Icon name="/dashboard-icons/microphone.png" className="size-[22px]" /> },
   { title: "Privacy & Notifications", desc: "Manage your privacy and notification preferences.", href: "/dashboard/settings/privacy", icon: <Icon name="/dashboard-icons/bell.png" className="size-[22px]" /> },
 ];

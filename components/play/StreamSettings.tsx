@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Picture, PictureChoice } from "@/lib/stream/pictureControl";
+import type { LivePicture as Picture } from "@/lib/stream/adaptivePicture";
+import type { PictureChoice } from "@/lib/stream/pictureControl";
 import { savePreferences, usePreferences } from "@/lib/stream/preferences";
 import { bitrates, frameRates, mbps, parseSize, screenSize, sizeId, sizeLabel } from "@/lib/stream/video";
 import { Icon } from "../ui";
@@ -72,18 +73,21 @@ type Row = { title: string; description: string; icon: string; value: string; op
 function useRows(picture: Picture, region: string, screenHz: number | null, onPick: (choice: Partial<PictureChoice>) => void): Row[] {
   const saved = usePreferences();
   const { size, sizes, fps, maxFps, bitrate } = picture;
-  const limit = String(bitrate?.limitKbps ?? "");
+  const limit = String(bitrate?.selectedKbps ?? "");
   const steps = bitrate ? bitrates(bitrate.minKbps, bitrate.maxKbps) : [];
+  const activeId = size ? sizeId(size) : "";
+  const sizeOptions: Option[] = sizes.length
+    ? [{ value: "screen", label: "Fit this screen" }, ...[...sizes].sort((a, b) => a.width * a.height - b.width * b.height).map((m) => ({ value: sizeId(m), label: sizeLabel(m), hint: `${Math.max(...m.fps)} FPS` }))]
+    : [];
+  if (activeId && !sizeOptions.some((o) => o.value === activeId)) sizeOptions.unshift({ value: activeId, label: sizeLabel(size!) });
 
   return [
     {
       title: "Resolution",
-      description: "Set the streaming resolution for the best balance of quality and performance.",
+      description: "The resolution this rig is using. Choosing another one changes the display the game sees.",
       icon: "set-monitor.png",
-      value: saved.size === "screen" ? "screen" : size ? sizeId(size) : "",
-      options: sizes.length
-        ? [{ value: "screen", label: "Fit this screen" }, ...[...sizes].sort((a, b) => a.width * a.height - b.width * b.height).map((m) => ({ value: sizeId(m), label: sizeLabel(m), hint: `${Math.max(...m.fps)} FPS` }))]
-        : [],
+      value: activeId || saved.size,
+      options: sizeOptions,
       onChange: (v) => {
         savePreferences({ size: v });
         onPick({ size: parseSize(v) ?? screenSize() });
@@ -106,7 +110,7 @@ function useRows(picture: Picture, region: string, screenHz: number | null, onPi
       icon: "set-signal.png",
       value: limit,
       options: bitrate
-        ? [{ value: "0", label: "Auto", hint: "Recommended" }, ...(bitrate.limitKbps && !steps.includes(bitrate.limitKbps) ? [bitrate.limitKbps] : []).concat(steps).map((k) => ({ value: String(k), label: mbps(k) }))]
+        ? [{ value: "0", label: "Auto", hint: "Recommended" }, ...(bitrate.selectedKbps && !steps.includes(bitrate.selectedKbps) ? [bitrate.selectedKbps] : []).concat(steps).map((k) => ({ value: String(k), label: mbps(k) }))]
         : [],
       onChange: (v) => {
         savePreferences({ bitrateKbps: Number(v) });
@@ -119,6 +123,8 @@ function useRows(picture: Picture, region: string, screenHz: number | null, onPi
 
 type StreamSettingsProps = {
   picture: Picture;
+  /** The plan has one fixed picture. */
+  locked: boolean;
   region: string;
   /** What the player's own screen can show; null while it isn't known. */
   screenHz: number | null;
@@ -126,7 +132,7 @@ type StreamSettingsProps = {
   onClose: () => void;
 };
 
-export function StreamSettings({ picture, region, screenHz, onPick, onClose }: StreamSettingsProps) {
+export function StreamSettings({ picture, locked, region, screenHz, onPick, onClose }: StreamSettingsProps) {
   const rows = useRows(picture, region, screenHz, onPick);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -145,7 +151,7 @@ export function StreamSettings({ picture, region, screenHz, onPick, onClose }: S
           <h2 id="stream-settings-title" className="text-base font-medium text-white">
             Stream settings
             <span role="status" className="ml-3 text-xs font-light text-[#888]">
-              {picture.changing.length > 0 ? "Changing…" : picture.fps ? "" : "Available once your rig is connected"}
+              {locked ? "Your plan plays at 1080P and 60 FPS. Performance lets you change this." : picture.changing.length > 0 ? "Changing…" : picture.fps ? "" : "Available once your rig is connected"}
             </span>
           </h2>
           <button
@@ -177,7 +183,7 @@ export function StreamSettings({ picture, region, screenHz, onPick, onClose }: S
                   <p className="text-xs leading-5 font-light text-[#D0D0D0]">{row.description}</p>
                 </div>
               </div>
-              <Select label={row.title} value={row.value} options={row.options} onChange={row.onChange} disabled={row.options.length < 2} />
+              <Select label={row.title} value={row.value} options={row.options} onChange={row.onChange} disabled={locked || row.options.length < 2} />
             </div>
           ))}
         </div>

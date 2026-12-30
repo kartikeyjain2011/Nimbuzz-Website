@@ -79,7 +79,8 @@ export function useUsage(): LiveUsage | null {
     };
   }, [isSignedIn]);
 
-  const running = snap?.u.active?.status === "running";
+  // nothing is counted before the store has started the game (no runningAt yet), so nothing ticks
+  const running = snap?.u.active?.status === "running" && !!snap.u.active.runningAt;
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => setNow(Date.now()), 1000);

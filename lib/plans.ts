@@ -44,6 +44,8 @@ export type Plan = (typeof plans)[number];
 const RANK: Record<PlanId, number> = { basic: 0, standard: 0, trial: 0, pro: 1, premium: 1, ultimate: 1, performance: 1 };
 export const tier = (id: PlanId) => RANK[id];
 export const currentPlan = (id: PlanId): ActivePlanId => (RANK[id] >= 1 ? "performance" : "standard");
+/** May this plan choose its own resolution, frame rate and bitrate? The API and the rig hold to the same rule. */
+export const choosesPicture = (id: PlanId | null | undefined) => !!id && RANK[id] >= 1;
 export const planById = (id: PlanId): Plan => plans.find((p) => p.id === currentPlan(id))!;
 export const isPlanId = (v: unknown): v is ActivePlanId => v === "standard" || v === "performance";
 
@@ -89,7 +91,7 @@ export const activePlan = (sub?: Subscription | null): PlanId | null => {
   return null;
 };
 
-export const canPlay = (sub: Subscription | null | undefined, slug: string) => {
+export const canPlay = (sub: Subscription | null | undefined, slug: string, needs: PlanId = requiredPlan(slug)) => {
   const plan = activePlan(sub);
-  return plan !== null && tier(plan) >= tier(requiredPlan(slug));
+  return plan !== null && tier(plan) >= tier(needs);
 };

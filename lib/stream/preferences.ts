@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { savedSettings } from "../savedSettings";
 import type { PictureChoice } from "./pictureControl";
 import { parseSize, screenSize } from "./video";
 
@@ -14,10 +14,6 @@ export type StreamPreferences = {
 
 export const defaults: StreamPreferences = { size: "1920x1080", fps: 60, bitrateKbps: 0, region: "auto" };
 
-const KEY = "nimbus-stream-preferences";
-const listeners = new Set<() => void>();
-let current: StreamPreferences | null = null;
-
 export function readPreferences(json: string | null): StreamPreferences {
   let v: Partial<Record<keyof StreamPreferences, unknown>> = {};
   try {
@@ -32,33 +28,17 @@ export function readPreferences(json: string | null): StreamPreferences {
   };
 }
 
-export function getPreferences(): StreamPreferences {
-  if (current) return current;
-  let stored: string | null = null;
-  try {
-    stored = localStorage.getItem(KEY);
-  } catch {}
-  return (current = readPreferences(stored));
-}
+const store = savedSettings("nimbus-stream-preferences", defaults, readPreferences);
+export const getPreferences = store.get;
+export const savePreferences = store.save;
+export const usePreferences = store.useSettings;
 
-export function savePreferences(patch: Partial<StreamPreferences>) {
-  current = { ...getPreferences(), ...patch };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    // private window or full storage: still applies until the page closes
-  }
-  listeners.forEach((l) => l());
-}
+/** The one picture of plans that don't choose. The rig refuses anything above it. */
+export const FIXED_PICTURE: PictureChoice = { size: { width: 1920, height: 1080 }, fps: 60, bitrateKbps: 0 };
 
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => void listeners.delete(l);
-};
-
-export const usePreferences = () => useSyncExternalStore(subscribe, getPreferences, () => defaults);
-
-export function preferredPicture(): PictureChoice {
+/** `locked`: what was saved in this browser, maybe by someone on another plan, doesn't count. */
+export function preferredPicture(locked = false): PictureChoice {
+  if (locked) return FIXED_PICTURE;
   const { size, fps, bitrateKbps } = getPreferences();
   return { size: parseSize(size) ?? screenSize(), fps, bitrateKbps };
 }
@@ -66,6 +46,7 @@ export function preferredPicture(): PictureChoice {
 /** What the session request asks for. The API knows sizes by their usual names; the exact size is set once connected. */
 export function sessionPicture() {
   const { size, fps } = preferredPicture();
-  const height = [720, 1080, 1440, 2160].find((h) => size.height <= h * 1.1) ?? 2160;
+  // 16:10 has an eighth more lines and is the same size: 1920x1200 is 1080p, 2560x1600 is 1440p
+  const height = [720, 1080, 1440, 2160].find((h) => size.height <= h * 1.125) ?? 2160;
   return { resolution: `${height}p`, fps };
 }

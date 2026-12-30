@@ -1,5 +1,9 @@
 import "server-only";
+import type { ApiGame } from "./api";
+import { canStart, realGenres, toCloudGame } from "./gameCatalog";
+import { getApiGame, getCatalog } from "./gameCatalog.server";
 import { getGameDetail, getOverrides, type GameDetail } from "./gameDetail";
+import { planById } from "./plans";
 import { getRawgDetails, getRawgDetailsBySlug, type RawgDetails } from "./rawg";
 
 const esrbToAge: Record<string, string> = {
@@ -58,8 +62,67 @@ async function rawgOnly(slug: string): Promise<GameDetail | undefined> {
   };
 }
 
-/** Local catalog entry enriched with live RAWG data, or a RAWG-only game. Hand-curated data always wins. */
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** Other playable games that share the most genres with this one. */
+async function alike(g: { slug: string; genres: string[] }) {
+  const { games, live } = await getCatalog();
+  if (!live) return null;
+  const others = games.filter((x) => x.slug !== g.slug && canStart(x));
+  const shared = (x: (typeof others)[number]) => x.genres.filter((n) => g.genres.includes(n)).length;
+  const similar = others.filter(shared).sort((a, b) => shared(b) - shared(a) || b.reviews - a.reviews).slice(0, 12);
+  const mayLike = others.filter((x) => !similar.includes(x)).sort((a, b) => b.score - a.score || b.reviews - a.reviews).slice(0, 12);
+  const card = (x: (typeof others)[number]) => ({ title: x.title, image: x.image });
+  return { similar: similar.map(card), mayLike: mayLike.map(card) };
+}
+
+/** A game page from the database. What the site has made by hand for a title (artwork, tagline) stays in front. */
+async function fromDatabase(g: ApiGame): Promise<GameDetail> {
+  const own = getGameDetail(g.slug);
+  const o = getOverrides(g.slug);
+  const c = toCloudGame(g);
+  const genres = realGenres(g.genres);
+  const backdrop = o.backdrop ?? c.backdrop ?? own?.backdrop ?? c.image ?? "/dashboard-icons/plain-backdrop.svg";
+  const shots = g.screenshots ?? [];
+  const facts: NonNullable<GameDetail["facts"]> = [
+    g.developers?.length ? { label: "Developer", value: short(g.developers) } : null,
+    g.publishers?.length ? { label: "Publisher", value: short(g.publishers) } : null,
+    g.releasedAt ? { label: "Release date", value: day(g.releasedAt) } : null,
+    g.metacritic ? { label: "Metacritic", value: String(g.metacritic) } : null,
+    g.installBytes ? { label: "Size", value: `${Math.round(g.installBytes / 1e9)} GB, already installed` } : null,
+  ].filter((f): f is NonNullable<typeof f> => !!f);
+  const more = await alike({ slug: g.slug, genres });
+  return {
+    slug: g.slug,
+    title: g.title,
+    backdrop,
+    poster: own?.poster ?? c.image ?? "/dashboard-icons/plain-backdrop.svg",
+    logo: o.logo ?? g.logo ?? undefined,
+    tagline: o.tagline ?? (genres.length ? `${genres.slice(0, 2).join(" · ")} — stream it instantly on Nimbus.` : "Stream it instantly on Nimbus."),
+    genreLine: o.genreLine ?? (genres.slice(0, 3).join(" · ") || own?.genreLine || "Game"),
+    rating: o.rating ?? c.rating ?? own?.rating ?? "New",
+    release: o.release ?? (g.releasedAt ? day(g.releasedAt) : (own?.release ?? "Available now")),
+    platforms: "Web · Android · iOS · TV",
+    plan: `${planById(c.plan).name} Plan`,
+    about: o.about ?? g.about ?? own?.about ?? `Stream ${g.title} on any screen with Nimbus. No downloads, no installs, just press play.`,
+    tags: o.tags ?? (genres.length ? genres.slice(0, 8) : (own?.tags ?? [])),
+    trailer: o.trailer ?? c.trailer,
+    trailerTitle: `${g.title} Official Trailer`,
+    gallery: o.gallery ?? (shots.length ? [backdrop, ...shots].slice(0, 6) : (own?.gallery ?? [backdrop])),
+    publisherLogo: o.publisherLogo,
+    publisher: o.publisher ?? (g.publishers?.length ? `${g.publishers.join(", ")}. All trademarks and copyrights are the property of their respective owners.` : "All trademarks and copyrights are the property of their respective owners."),
+    age: o.age ?? (g.esrb ? { rating: esrbToAge[g.esrb] ?? "16", descriptors: `Rated ${g.esrb} (ESRB)` } : (own?.age ?? { rating: "16", descriptors: "Rating pending" })),
+    similar: more?.similar ?? own?.similar ?? [],
+    mayLike: more?.mayLike ?? own?.mayLike ?? [],
+    facts,
+  };
+}
+
+/** The game as our database knows it; without one, the site's own entry enriched with RAWG data, or a RAWG-only game. */
 export async function getGameDetailLive(slug: string): Promise<GameDetail | undefined> {
+  const known = await getApiGame(slug);
+  if (known) return fromDatabase(known);
+
   const base = getGameDetail(slug);
   if (!base) return rawgOnly(slug);
 

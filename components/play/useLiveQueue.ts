@@ -2,10 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, apiEnabled, useApi, type QueueEntry, type RigSession } from "@/lib/api";
+import { type ApiError, apiEnabled, useApi, type QueueEntry, type RigSession } from "@/lib/api";
 import { sessionPicture } from "@/lib/stream/preferences";
 
-type Opts = { slug: string; region: string; launcher?: string; streamHref: string; /** ₹99 trial pass → separate trial queue */ trial?: boolean };
+type Opts = { slug: string; region: string; launcher?: string; streamHref: string; /** ₹99 trial pass → separate trial queue */ trial?: boolean; /** what to do with the new session; left out = go to its page */ onSession?: (id: string) => void };
+
+export type QueueError = { message: string; code?: string; requiredPlan?: string; storeUrl?: string; session?: { id: string; game: { slug: string; title: string } } };
+const reason = (e: unknown): QueueError => ({ ...((e as ApiError).body as Partial<QueueError> | undefined), message: (e as Error).message });
 
 const POLL_MS = 3000;
 
@@ -18,24 +21,21 @@ const device = () => {
 };
 
 /** Real queue against the Nimbus API: join → poll → start session → go to the stream page. */
-export function useLiveQueue({ slug, region, launcher, streamHref, trial }: Opts) {
+export function useLiveQueue({ slug, region, launcher, streamHref, trial, onSession }: Opts) {
   const api = useApi();
   const router = useRouter();
   const [entry, setEntry] = useState<QueueEntry | null>(null);
-  const [error, setError] = useState<{ message: string; code?: string; requiredPlan?: string } | null>(null);
+  const [error, setError] = useState<QueueError | null>(null);
   const [starting, setStarting] = useState(false);
   const joined = useRef(false);
 
   useEffect(() => {
     if (!apiEnabled || joined.current) return;
     joined.current = true;
-    api<QueueEntry>("/queue", { method: "POST", body: { game: slug, region, ...(trial && { trial: true }) } })
+    api<QueueEntry>("/queue", { method: "POST", body: { game: slug, region, ...(launcher && { launcher }), ...(trial && { trial: true }) } })
       .then(setEntry)
-      .catch((e: unknown) => {
-        const err = e as ApiError;
-        setError({ message: err.message, code: err.body?.code as string | undefined, requiredPlan: err.body?.requiredPlan as string | undefined });
-      });
-  }, [api, slug, region, trial]);
+      .catch((e: unknown) => setError(reason(e)));
+  }, [api, slug, region, launcher, trial]);
 
   useEffect(() => {
     if (!entry || entry.status !== "waiting") return;
@@ -52,12 +52,13 @@ export function useLiveQueue({ slug, region, launcher, streamHref, trial }: Opts
     setStarting(true);
     try {
       const session = await api<RigSession>("/sessions", { method: "POST", body: { queueId: entry.id, launcher, ...sessionPicture(), device: device() } });
-      router.push(`${streamHref}?session=${session.id}${trial ? "&trial=1" : ""}`);
+      if (onSession) onSession(session.id);
+      else router.push(`${streamHref}?session=${session.id}${trial ? "&trial=1" : ""}`);
     } catch (e) {
-      setError({ message: (e as Error).message });
+      setError(reason(e));
       setStarting(false);
     }
-  }, [api, entry, launcher, router, streamHref, trial]);
+  }, [api, entry, launcher, router, streamHref, trial, onSession]);
 
   const leave = useCallback(async () => {
     if (entry && (entry.status === "waiting" || entry.status === "ready")) await api(`/queue/${entry.id}`, { method: "DELETE" }).catch(() => {});

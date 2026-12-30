@@ -1,15 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { trackConversion } from "@/lib/conversions";
 import { dashArt, dashIcon, type DashGame } from "@/lib/dashboard";
-import { features, gameHref, stores, type GameDetail } from "@/lib/gameDetail";
+import { canStart } from "@/lib/gameCatalog";
+import { features, stores, type GameDetail } from "@/lib/gameDetail";
 import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
 import { MuteIcon, PlusIcon, VolumeIcon } from "./icons";
-import { canPlay, requiredPlan } from "@/lib/plans";
+import { canPlay } from "@/lib/plans";
+import { LauncherMark, useGames } from "../Games";
 import { useSubscription } from "../useSubscription";
 import { TrailerVideo } from "../TrailerVideo";
 import { BuyOnKinguin } from "./BuyOnKinguin";
@@ -37,7 +38,12 @@ function Hero({ game }: { game: GameDetail }) {
   const [liked, setLiked] = useState(false);
   const [launchState, setLaunchState] = useState<"closed" | "launch" | "upgrade">("closed");
   const { subscription, plan } = useSubscription();
-  const setLaunching = (open: boolean) => setLaunchState(!open ? "closed" : canPlay(subscription, game.slug) ? "launch" : "upgrade");
+  const { find, planFor, live } = useGames();
+  const known = find(game.slug);
+  const ready = !live || canStart(known);
+  // with a library: what the game is really installed with. Without one: the stores the site was designed with
+  const launchers = live ? (known?.launchers ?? []) : stores.map((s) => ({ id: s.name.toLowerCase(), name: s.name, needs: [] }));
+  const setLaunching = (open: boolean) => setLaunchState(!open ? "closed" : !ready || canPlay(subscription, game.slug, planFor(game.slug)) ? "launch" : "upgrade");
   const launching = launchState === "launch";
 
   const heroRef = useRef<HTMLElement>(null);
@@ -117,8 +123,8 @@ function Hero({ game }: { game: GameDetail }) {
         </div>
 
         <div className="flex animate-[fade-in_700ms_cubic-bezier(0.16,1,0.3,1)_120ms_both] items-center gap-2.5">
-          <button type="button" onClick={() => setLaunching(true)} className="flex h-8 w-[120px] items-center justify-center gap-1 rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)]">
-            <Icon name={dashIcon("at-icons_play")} className="size-4" /> Play Now
+          <button type="button" onClick={() => setLaunching(true)} disabled={!ready} className="flex h-8 w-[120px] items-center justify-center gap-1 rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-all duration-300 enabled:hover:-translate-y-0.5 enabled:hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-[#888] disabled:shadow-none">
+            {ready && <Icon name={dashIcon("at-icons_play")} className="size-4" />} {ready ? "Play Now" : "Not ready yet"}
           </button>
           <button
             type="button"
@@ -143,6 +149,8 @@ function Hero({ game }: { game: GameDetail }) {
             onWatchTrailer={game.trailer || game.gallery.length ? () => document.getElementById("media")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined}
           />
         </div>
+
+        {!ready && known?.problem && <p className="-mt-1 text-xs text-[#facc15]">{known.problem}</p>}
 
         <div className="flex animate-[fade-in_700ms_cubic-bezier(0.16,1,0.3,1)_240ms_both] flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#D0D0D0]">
           <span className="flex items-center gap-2">
@@ -184,18 +192,20 @@ function Hero({ game }: { game: GameDetail }) {
         </div>
       )}
 
-      <div className="absolute right-4 bottom-6 hidden flex-col items-center gap-3 sm:right-[34px] sm:bottom-10 sm:flex">
-        <p className="text-[13px] font-medium text-white">Launch via</p>
-        <div className="flex gap-2">
-          {stores.map((s) => (
-            <button key={s.name} type="button" onClick={() => setLaunching(true)} aria-label={`Launch via ${s.name}`} className="flex size-[31px] items-center justify-center rounded-full bg-white/[0.03] text-white outline outline-[0.7px] -outline-offset-[0.7px] outline-white/80 transition-transform hover:scale-110">
-              <Icon name={s.icon} className="size-5" />
-            </button>
-          ))}
+      {launchers.length > 0 && (
+        <div className="absolute right-4 bottom-6 hidden flex-col items-center gap-3 sm:right-[34px] sm:bottom-10 sm:flex">
+          <p className="text-[13px] font-medium text-white">Launch via</p>
+          <div className="flex gap-2">
+            {launchers.map((l) => (
+              <button key={l.id} type="button" onClick={() => setLaunching(true)} aria-label={`Launch via ${l.name}`} title={l.name} className="flex size-[31px] items-center justify-center rounded-full bg-white/[0.03] text-white outline outline-[0.7px] -outline-offset-[0.7px] outline-white/80 transition-transform hover:scale-110">
+                <LauncherMark id={l.id} className="size-5" />
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      <LaunchModal open={launching} onClose={() => setLaunching(false)} title={game.title} poster={game.poster} backdrop={game.backdrop} playHref={`/play/${game.slug}`} />
-      {launchState === "upgrade" && <UpgradePrompt title={game.title} image={game.backdrop} required={requiredPlan(game.slug)} current={plan} onClose={() => setLaunching(false)} />}
+      )}
+      <LaunchModal open={launching} onClose={() => setLaunching(false)} title={game.title} logo={game.logo} poster={game.poster} backdrop={game.backdrop} playHref={`/play/${game.slug}`} launchers={live ? launchers : undefined} problem={known?.problem} />
+      {launchState === "upgrade" && <UpgradePrompt title={game.title} image={game.backdrop} required={planFor(game.slug)} current={plan} onClose={() => setLaunching(false)} />}
     </section>
   );
 }
@@ -301,15 +311,43 @@ function MediaSection({ game }: { game: GameDetail }) {
   );
 }
 
+const storeColor: Record<string, string> = { epic: "bg-[#2A2A2A]", ubisoft: "bg-[#0070FF]", ea: "bg-[#FF4747]" };
+
+/** The launchers this game is installed with; the site's usual stores while there is no library. */
+function Stores({ slug }: { slug: string }) {
+  const { find, live } = useGames();
+  const mine = find(slug)?.launchers ?? [];
+  if (live && !mine.length) return <p className="text-sm text-[#888]">Not on our machines yet.</p>;
+  return (
+    <div className="flex gap-4">
+      {live
+        ? mine.map((l) => (
+            <span key={l.id} title={l.name} className="relative">
+              <span className={`flex size-9 items-center justify-center text-white ${l.id === "steam" ? `rounded-full ${stores[0].bg}` : `rounded-lg ${storeColor[l.id] ?? "bg-black"}`}`}>
+                <LauncherMark id={l.id} className="size-6" />
+              </span>
+              <Icon name={dashIcon("teenyicons_tick-circle-solid")} className="absolute -right-1 -bottom-1 size-3 text-[#1DB954]" />
+            </span>
+          ))
+        : stores.map((s) => (
+            <span key={s.name} title={s.name} className="relative">
+              <span className={`flex size-9 items-center justify-center rounded-lg text-white ${s.bg} ${s.name === "Steam" ? "rounded-full" : ""}`}>
+                <Icon name={s.icon} className="size-6" />
+              </span>
+              <Icon name={dashIcon("teenyicons_tick-circle-solid")} className="absolute -right-1 -bottom-1 size-3 text-[#1DB954]" />
+            </span>
+          ))}
+    </div>
+  );
+}
+
 function LinkedRow({ title, games }: { title: string; games: DashGame[] }) {
   return (
     <Reveal step="first" className="flex flex-col gap-2.5">
       <RowHeader title={title} href="/dashboard/games" />
       <Scroller>
         {games.map((g) => (
-          <Link key={g.title} href={gameHref(g.title)}>
-            <DashPoster {...g} />
-          </Link>
+          <DashPoster key={g.title} {...g} />
         ))}
       </Scroller>
     </Reveal>
@@ -384,16 +422,7 @@ export function GameDetailView({ game }: { game: GameDetail }) {
         <section id="store" className="flex scroll-mt-32 flex-col gap-6">
           <Reveal step="first" className="flex flex-col gap-2.5">
             <SectionTitle>Store</SectionTitle>
-            <div className="flex gap-4">
-              {stores.map((s) => (
-                <span key={s.name} title={s.name} className="relative">
-                  <span className={`flex size-9 items-center justify-center rounded-lg text-white ${s.bg} ${s.name === "Steam" ? "rounded-full" : ""}`}>
-                    <Icon name={s.icon} className="size-6" />
-                  </span>
-                  <Icon name={dashIcon("teenyicons_tick-circle-solid")} className="absolute -right-1 -bottom-1 size-3 text-[#1DB954]" />
-                </span>
-              ))}
-            </div>
+            <Stores slug={game.slug} />
           </Reveal>
           <Reveal step="second" className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 md:max-w-[658px]">
             {features.map((f, i) => (

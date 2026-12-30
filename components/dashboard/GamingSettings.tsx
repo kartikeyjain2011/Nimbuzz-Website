@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { defaults, savePreferences, usePreferences, type StreamPreferences } from "@/lib/stream/preferences";
-import { mbps, parseSize, sizeLabel } from "@/lib/stream/video";
+import Link from "next/link";
+import { choosesPicture } from "@/lib/plans";
+import { defaults, FIXED_PICTURE, savePreferences, usePreferences, type StreamPreferences } from "@/lib/stream/preferences";
+import { mbps, parseSize, sizeId, sizeLabel } from "@/lib/stream/video";
 import { Icon } from "../ui";
+import { useSubscription } from "../useSubscription";
 import { rowClass, SettingsIconTile } from "./SettingsView";
 
 export type Setting = { id: string; title: string; desc: string; icon: string; options: { value: string; hint?: string }[]; initial: string };
@@ -56,7 +59,7 @@ function currentLabel(s: SavedSetting, value: string | number) {
   return s.key === "size" ? sizeLabel(parseSize(String(value))!) : s.initial;
 }
 
-export function Dropdown({ setting, value, onChange, open, onOpenChange }: { setting: Setting; value: string; onChange: (v: string) => void; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function Dropdown({ setting, value, onChange, open, onOpenChange, disabled = false }: { setting: Setting; value: string; onChange: (v: string) => void; open: boolean; onOpenChange: (o: boolean) => void; disabled?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,8 +83,9 @@ export function Dropdown({ setting, value, onChange, open, onOpenChange }: { set
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={setting.title}
+        disabled={disabled}
         onClick={() => onOpenChange(!open)}
-        className={`flex h-[42px] w-[148px] items-center justify-between gap-1.5 rounded-[10px] bg-black/5 px-3.5 text-left text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 transition-colors duration-300 hover:text-white ${
+        className={`flex h-[42px] disabled:pointer-events-none disabled:opacity-50 w-[148px] items-center justify-between gap-1.5 rounded-[10px] bg-black/5 px-3.5 text-left text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 transition-colors duration-300 hover:text-white ${
           open ? "outline-brand" : "outline-white/80"
         }`}
       >
@@ -131,8 +135,18 @@ export function Dropdown({ setting, value, onChange, open, onOpenChange }: { set
 export function GamingSettings() {
   const saved = usePreferences();
   const [open, setOpen] = useState<string | null>(null);
+  const { plan, isLoaded } = useSubscription();
+  // the picture is the plan's: Standard has one, Performance chooses. The region is everyone's own choice
+  const fixed: Partial<Record<SavedSetting["key"], string | number>> | null = choosesPicture(plan) ? null : { size: sizeId(FIXED_PICTURE.size), fps: FIXED_PICTURE.fps, bitrateKbps: FIXED_PICTURE.bitrateKbps };
 
   return (
+    <>
+    {isLoaded && fixed && (
+      <p className="mb-3 text-xs leading-5 text-[#D0D0D0]">
+        Your plan plays at 1080P and 60 FPS.{" "}
+        <Link href="/dashboard/subscription?plan=performance" className="text-brand hover:underline">Performance</Link> lets you choose the resolution, frame rate and bitrate.
+      </p>
+    )}
     <ul className="flex flex-col gap-3">
       {settings.map((s, i) => (
         <li
@@ -150,7 +164,8 @@ export function GamingSettings() {
             </span>
             <Dropdown
               setting={s}
-              value={currentLabel(s, saved[s.key])}
+              value={currentLabel(s, fixed?.[s.key] ?? saved[s.key])}
+              disabled={fixed?.[s.key] !== undefined}
               onChange={(v) => savePreferences({ [s.key]: s.choices.find((c) => c.label === v)!.value })}
               open={open === s.id}
               onOpenChange={(o) => setOpen(o ? s.id : null)}
@@ -159,5 +174,6 @@ export function GamingSettings() {
         </li>
       ))}
     </ul>
+    </>
   );
 }

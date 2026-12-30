@@ -1,9 +1,12 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { ConversionTracking } from "@/components/ConversionTracking";
+import { ControllerNav } from "@/components/controller/ControllerNav";
+import { GamesProvider } from "@/components/Games";
 import { RawgArtProvider } from "@/components/RawgArt";
 import { clerkAppearance } from "@/lib/clerkAppearance";
-import { feedArt, getCatalogArt, getRawgFeed } from "@/lib/rawgArt.server";
+import { getCatalog } from "@/lib/gameCatalog.server";
+import { catalogArt as libraryArt, feedArt, getCatalogArt, getRawgFeed } from "@/lib/rawgArt.server";
 import { IBM_Plex_Mono, Inter, Inter_Tight, Space_Grotesk } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -50,8 +53,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [catalogArt, feed] = await Promise.all([getCatalogArt(), getRawgFeed()]);
-  const art = { ...feedArt(feed), ...catalogArt };
+  const [catalogArt, feed, library] = await Promise.all([getCatalogArt(), getRawgFeed(), getCatalog()]);
+  const art = { ...feedArt(feed), ...libraryArt(library.games), ...catalogArt };
   return (
     <html
       lang="en"
@@ -99,8 +102,9 @@ y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
         <ClerkProvider appearance={clerkAppearance}>
           <ConversionTracking />
           <RawgArtProvider art={art} feed={feed}>
-            {children}
+            <GamesProvider {...library}>{children}</GamesProvider>
           </RawgArtProvider>
+          <ControllerNav />
         </ClerkProvider>
       </body>
     </html>

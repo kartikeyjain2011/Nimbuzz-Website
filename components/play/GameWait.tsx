@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import type { LaunchView } from "@/lib/api";
+import { launchSteps, maySignIn } from "@/lib/stream/launch";
 import type { GameStatus } from "@/lib/stream/video";
 import { Icon } from "../ui";
 
@@ -40,21 +42,45 @@ function Ring({ left, color, children }: { left: number; color: string; children
 
 type GameWaitProps = {
   title: string;
-  game: GameStatus;
+  /** what the rig sees, with the time that is left. Null = this rig doesn't watch for a game */
+  game: GameStatus | null;
+  /** how opening the game is going. Null = nothing is opened for the player */
+  launch?: LaunchView | null;
+  onRetry?: () => void;
   /** The game has the mouse: only the ring stays, so nothing covers the picture. */
   small: boolean;
 };
 
+const icons = { done: "tick-circle-filled.png", now: "loading-one.png", ask: "loading-one.png", failed: "radio-button-on.png", later: "radio-button-on.png" } as const;
+const stepText = { done: "text-white", now: "text-brand", ask: "text-[#facc15]", failed: "text-[#ff8a8a]", later: "text-[#888]" } as const;
+
+/** Opening the launcher → signing in → starting → running, as it really goes. */
+function Steps({ launch, title }: { launch: LaunchView; title: string }) {
+  return (
+    <ol className="mt-2 flex flex-col">
+      {launchSteps(launch, title).map((s, i, all) => (
+        <li key={s.label} className="relative flex h-6 items-center gap-2">
+          <Icon name={`/dashboard-icons/${icons[s.state]}`} className={`size-3.5 shrink-0 ${stepText[s.state]} ${s.state === "now" || s.state === "ask" ? "animate-spin" : ""} ${s.state === "done" ? "text-brand" : ""}`} />
+          {i < all.length - 1 && <span aria-hidden className={`absolute top-[19px] left-[6.5px] h-2.5 w-px ${s.state === "done" ? "bg-brand" : "bg-white/20"}`} />}
+          <span className={`truncate text-[11px] ${stepText[s.state]}`}>{s.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /**
- * While the rig looks for a running game: a countdown that never blocks clicks, because the player may still have to
- * sign in or press Play in the launcher. Ends with a check mark once the game is there.
+ * While the game is being opened: what is happening, and the time the rig waits for a running game. It never blocks
+ * clicks on the picture, because the player may have to sign in there. Ends with a check mark once the game is there.
  */
-export function GameWait({ title, game, small }: GameWaitProps) {
-  const [last, setLast] = useState(game.state);
+export function GameWait({ title, game, launch, onRetry, small }: GameWaitProps) {
+  // the picked game itself has to run: the rig's "some game is running" only counts when nothing was opened for the player
+  const here = launch ? launch.state === "running" || !!launch.started : game?.state === "running";
+  const [was, setWas] = useState(here);
   const [found, setFound] = useState(false);
-  if (game.state !== last) {
-    setLast(game.state);
-    setFound(last === "waiting" && game.state === "running");
+  if (here !== was) {
+    setWas(here);
+    setFound(here);
   }
 
   if (found) {
@@ -67,34 +93,50 @@ export function GameWait({ title, game, small }: GameWaitProps) {
           </svg>
         </Ring>
         <span className="flex flex-col gap-0.5">
-          <span className="text-sm font-medium text-white">Game detected</span>
+          <span className="text-sm font-medium text-white">{launch ? `${title} is running` : "Game detected"}</span>
           <span className="text-xs text-[#D0D0D0]">Have fun!</span>
         </span>
       </div>
     );
   }
-  if (game.state !== "waiting") return null;
+  if (here || game?.state === "over") return null;
 
-  const { secondsLeft, allowedSeconds } = game;
-  const tone = tones[secondsLeft <= 15 ? "last" : secondsLeft <= 60 ? "soon" : "calm"];
-  const open = !small || secondsLeft <= 60;
+  const left = game?.state === "waiting" ? game.secondsLeft : null;
+  const last = left !== null && left <= 15;
+  const soon = left !== null && left <= 60;
+  const stuck = launch?.state === "failed" || launch?.state === "closed";
+  // the player has to do something: that isn't hidden while the picture has the mouse
+  const asks = stuck || !!launch?.asks || launch?.state === "sign_in" || (!!launch && maySignIn(launch));
+  const tone = tones[last ? "last" : soon || asks ? "soon" : "calm"];
+  const open = !small || soon || asks;
 
   return (
-    <section aria-label="Waiting for your game" className={`pointer-events-none absolute top-[93px] left-4 z-20 flex max-w-[min(330px,calc(100%-32px))] items-center gap-3 rounded-md p-2 transition-all duration-500 sm:left-[21px] ${open ? "bg-[rgba(0,12,29,0.85)] pr-5 outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur-md" : "opacity-70"}`}>
+    <section aria-label="Waiting for your game" className={`pointer-events-none absolute top-[93px] left-4 z-20 flex max-w-[min(360px,calc(100%-32px))] items-start gap-3 rounded-md p-2 transition-all duration-500 sm:left-[21px] ${open ? "bg-[rgba(0,12,29,0.85)] pr-5 outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur-md" : "opacity-70"}`}>
       <style>{motion}</style>
-      <span className={secondsLeft <= 15 ? "game-motion animate-[game-beat_1s_ease-in-out_infinite]" : ""}>
-        <Ring left={allowedSeconds ? secondsLeft / allowedSeconds : 0} color={tone.ring}>
-          <span aria-hidden className="game-motion absolute inset-2.5 animate-[game-ping_2.4s_ease-out_infinite] rounded-full" style={{ background: tone.glow }} />
-          <span aria-hidden className="game-motion absolute inset-2.5 animate-[game-sweep_2.4s_linear_infinite] rounded-full" style={{ background: `conic-gradient(from 0deg, transparent 0 62%, ${tone.glow} 100%)` }} />
-          <span className="relative text-[13px] font-medium text-white tabular-nums">{minutes(secondsLeft)}</span>
+      <span className={last ? "game-motion animate-[game-beat_1s_ease-in-out_infinite]" : ""}>
+        <Ring left={left !== null && game!.allowedSeconds ? left / game!.allowedSeconds : 0} color={tone.ring}>
+          {!stuck && <span aria-hidden className="game-motion absolute inset-2.5 animate-[game-ping_2.4s_ease-out_infinite] rounded-full" style={{ background: tone.glow }} />}
+          {!stuck && <span aria-hidden className="game-motion absolute inset-2.5 animate-[game-sweep_2.4s_linear_infinite] rounded-full" style={{ background: `conic-gradient(from 0deg, transparent 0 62%, ${tone.glow} 100%)` }} />}
+          {left !== null && <span className="relative text-[13px] font-medium text-white tabular-nums">{minutes(left)}</span>}
         </Ring>
       </span>
       {open && (
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-sm font-medium text-white">{secondsLeft <= 60 ? "No game running yet" : `Looking for ${title}`}</span>
-          <span className="text-xs leading-4 text-[#D0D0D0]">{secondsLeft <= 60 ? "Start your game now, or this session ends." : "Start it on your rig and we'll notice. Without a game, the session ends."}</span>
+        <span className="flex min-w-0 flex-col gap-0.5 py-1">
+          <span className="truncate text-sm font-medium text-white">{stuck ? (launch!.state === "closed" ? "The game was closed" : "The game didn't start") : launch?.asks ? `${launch.launcher.name} is waiting for you` : launch ? (launch.free && !launch.verified ? `Checking that you own ${title}` : `Starting ${title}`) : soon ? "No game running yet" : `Looking for ${title}`}</span>
+          <span role={asks ? "status" : undefined} className="text-xs leading-4 text-[#D0D0D0]">
+            {launch ? launch.message : soon ? "Start your game now, or this session ends." : "Start it on your rig and we'll notice. Without a game, the session ends."}
+          </span>
+          {launch && !stuck && <Steps launch={launch} title={title} />}
+          {launch?.free && <span className="mt-1 text-[11px] text-brand">{stuck ? "None of your time was used." : "Your gaming time starts once the game is running."}</span>}
+          {launch && !asks && launch.needs.length > 0 && <span className="mt-1 text-[11px] text-[#888]">It may also ask for your {launch.needs.join(" and ")} account.</span>}
+          {stuck && launch!.canRetry && onRetry && (
+            <button type="button" onClick={onRetry} className="pointer-events-auto mt-2 h-7 w-fit rounded-md bg-brand px-3 text-xs font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5">
+              {launch!.state === "closed" ? "Open it again" : "Try again"}
+            </button>
+          )}
+          {left !== null && (soon || stuck) && <span className="mt-1 text-[11px] text-[#facc15]">Without a running game, this session ends in {minutes(left)}.</span>}
           {/* once a minute is enough for a screen reader */}
-          <span role="status" className="sr-only">{`${Math.ceil(secondsLeft / 60)} minutes left to start a game`}</span>
+          {left !== null && <span role="status" className="sr-only">{`${Math.ceil(left / 60)} minutes left to start a game`}</span>}
         </span>
       )}
     </section>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bitrates, decode, encodeBitrate, encodeFps, encodeSize, encodeStats, frameRates, parseSize, RESULT, sizeLabel } from "../video";
-import { bitrateState, bytes, fpsState, gameState, modes, sizeState } from "./rig";
+import { bitrateState, bytes, fpsState, gameState, modes, seatState, sizeState } from "./rig";
 
 describe("requests, byte for byte as the rig reads them", () => {
   it("size", () => expect(bytes(encodeSize({ width: 3440, height: 1440 }, 7))).toEqual([0xcb, 1, 0x70, 0x0d, 0xa0, 0x05, 7, 0, 0, 0]));
@@ -20,11 +20,17 @@ describe("answers", () => {
     expect(decode(modes([1920, 1080, [60, 160, 190]], [800, 600, []]))).toEqual({ type: "modes", modes: [{ width: 1920, height: 1080, fps: [60, 160, 190] }, { width: 800, height: 600, fps: [] }] });
     expect(decode(gameState(1, 299))).toEqual({ type: "game", game: { state: "waiting", secondsLeft: 299, allowedSeconds: 300 } });
     expect(decode(gameState(3, 0))).toMatchObject({ game: { state: "over" } });
+    expect(decode(seatState(1))).toEqual({ type: "seat", room: "starting" });
+    expect(decode(seatState(2))).toEqual({ type: "seat", room: "launcher" });
+    expect(decode(seatState(3))).toEqual({ type: "seat", room: "playing" });
+    expect(decode(seatState(4))).toEqual({ type: "seat", room: "exited" });
   });
   it("ignores cut-off, unknown and newer messages", () => {
     for (const cut of [4, 7, 8, 9]) expect(decode(modes([1920, 1080, [60, 120]]).slice(0, cut))).toBeNull();
     expect(decode(new Uint8Array([...bytes(modes([1920, 1080, [60]])), 0]).buffer)).toBeNull();
     expect(decode(gameState(9, 1))).toBeNull();
+    expect(decode(seatState(0))).toBeNull();
+    expect(decode(new Uint8Array([0xca, 1]).buffer)).toBeNull();
     expect(decode(new Uint8Array([0xc7, 1, 1]).buffer)).toBeNull();
     const newer = sizeState([1, 1], [1, 1], 1);
     new DataView(newer).setUint8(1, 2);

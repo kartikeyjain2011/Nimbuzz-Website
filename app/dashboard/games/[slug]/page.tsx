@@ -7,7 +7,8 @@ import { getKinguinBuy } from "@/lib/kinguin.server";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const revalidate = 86400;
+// what a game can be started with changes with the library, not once a day
+export const revalidate = 60;
 
 export function generateStaticParams() {
   return allGameSlugs().map((slug) => ({ slug }));

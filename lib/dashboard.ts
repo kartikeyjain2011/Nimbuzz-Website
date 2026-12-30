@@ -78,7 +78,7 @@ export const gamesPageFeatured: FeaturedGame[] = [
   featured[2],
 ];
 
-export type CatalogGame = DashGame & { rating: string; genres: Genre[] };
+export type CatalogGame = DashGame & { rating: string; genres: Genre[]; /** false = installed, but it can't be started yet, and why */ ready?: boolean; problem?: string };
 
 export const catalog: CatalogGame[] = [
   { title: "The Last of Us Part I", image: posters.lastOfUs, rating: "4.4 (22K)", genres: ["Action", "Survival", "Horror"] },
@@ -104,24 +104,6 @@ export const catalog: CatalogGame[] = [
   { title: "Ghost of Tsushima", image: di("f17fb3b3fe8f9c47b962245fba00859a8f12fe0f"), rating: "4.8 (6.4K)", genres: ["Action", "Adventure"] },
   { title: "The Blood of Dawnwalker", image: di("32e84bc55ba9e4da62ffff1ccc19ab1697281623"), rating: "4.3 (820)", genres: ["RPG", "Adventure"] },
   { title: "Silent Hill Townfall", image: di("silent-hill-townfall", "jpg"), rating: "4.2 (640)", genres: ["Horror", "Survival"] },
-];
-
-export const libraryContinue = [
-  { title: "The Last of Us Part I", image: posters.lastOfUs, hours: 33, progress: 55 },
-  { title: "007 First Light", image: posters.firstLight, hours: 20, progress: 40 },
-  { title: "Cyberpunk 2077", image: posters.cyberpunk, hours: 6, progress: 10 },
-  { title: "Hogwarts Legacy", image: di("d9d8d5d15c6e94d18cbd0cdb0ade19e995650d36"), hours: 50, progress: 80 },
-];
-
-export const myGames: (DashGame & { favorite?: boolean })[] = [
-  { title: "Assassin's Creed Black Flag Resynced", image: posters.blackFlag, favorite: true },
-  { title: "Call of Duty MW: 3", image: di("35496f08924aef11cbb40a452c307fa09fc855fe") },
-  { title: "The Witcher 3: Wild Hunt", image: posters.witcher },
-  { title: "Control Resonant", image: posters.control, favorite: true },
-  { title: "Death Stranding 2", image: posters.deathStranding },
-  { title: "Days Gone", image: di("4bbcd6a79f833cd6d1d576a05a189386838edc4b"), favorite: true },
-  { title: "EA Sports FC 27", image: posters.eaFc, favorite: true },
-  { title: "God of War Ragnarök", image: posters.godOfWar },
 ];
 
 export type StoreGame = { title: string; image?: string; tags: string[]; rating?: string; price?: string; release?: string };
@@ -190,15 +172,6 @@ export const profile = {
   ],
 };
 
-export const continuePlaying = [
-  { title: "The Last of Us Part I", image: di("da6a4915d3ec6478161d5a4ecdba1d22ef8f6950"), hours: 33, progress: 55 },
-  { title: "007 First Light", image: di("0eff8ff800a56577728d107205f03b31b973c234"), hours: 20, progress: 40 },
-  { title: "Cyberpunk 2077", image: di("ae0d8e2467e730114aa37925cc5fdfff6253f978"), hours: 6, progress: 10 },
-  { title: "Hogwarts Legacy", image: di("447abedef787f1c2a5ff8a817df43314591496a8"), hours: 50, progress: 80 },
-  { title: "Ghost of Tsushima", image: di("f17fb3b3fe8f9c47b962245fba00859a8f12fe0f"), hours: 36, progress: 60 },
-  { title: "God of War Ragnarök", image: di("e4a85b0b9471ab9b805ab8e6bc1b29303786c9d8"), hours: 12, progress: 30 },
-];
-
 export const trendingNow: DashGame[] = [
   { title: "Assassins Creed Shadows", image: posters.acShadows },
   { title: "EA Sports FC 27", image: posters.eaFc },
@@ -237,13 +210,6 @@ export const recommended: DashGame[] = [
   { title: "Control Resonant", image: posters.control, genres: ["Action", "Adventure", "Puzzle"] },
   { title: "EA Sports FC 27", image: posters.eaFc, genres: ["Sports", "Multiplayer"] },
   { title: "Cyberpunk 2077", image: posters.cyberpunk, genres: ["RPG", "Shooter", "Action"] },
-];
-
-export const recentlyPlayed = [
-  { title: "TLOU PART: I", image: di("b02bcffca7f75d201ba46399c83f354b3b46cec6"), lastPlayed: "2 hrs ago" },
-  { title: "AC: Shadows", image: di("5b52df4e6cd7c559838637099ca41066c30ac9c1"), lastPlayed: "4 hrs ago" },
-  { title: "007 First Light", image: di("e64d56fb9f0bd21d55665cdc3508d1c6c6302974"), lastPlayed: "5 hrs ago" },
-  { title: "W3: Wild Hunt", image: di("2214cdd757a957716ac3fdfd42b96c9836eda3e9"), lastPlayed: "1d ago" },
 ];
 
 export const groups = [{ name: "Valorant GC", members: "33+ members", unread: true }];
