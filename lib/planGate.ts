@@ -18,6 +18,9 @@ export type GateMeta = { subscription?: Subscription; waitlist?: { status?: stri
 /** Paid but still waiting for approval → their place is the waitlist page. */
 export const waitingForApproval = (meta: GateMeta) => waitlistGate && meta?.waitlist?.status !== "approved";
 
+/** They have paid and are let in (or belong to us): their place is the dashboard, not the pages that sell it. */
+export const mayEnter = (meta: GateMeta, admin = false) => admin || (!!activePlan(meta?.subscription) && !waitingForApproval(meta));
+
 /** Where a signed-in user lands after paying (or when they already have a plan). */
 export const homeFor = (meta: GateMeta) => (waitingForApproval(meta) ? "/waitlist" : "/dashboard");
 

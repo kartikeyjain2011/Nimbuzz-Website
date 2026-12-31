@@ -8,8 +8,15 @@ import { Navbar } from "@/components/sections/Navbar";
 import { PlayAnywhere } from "@/components/sections/PlayAnywhere";
 import { Pricing } from "@/components/sections/Pricing";
 import { Trending } from "@/components/sections/Trending";
+import { getMember, type Member } from "@/lib/member.server";
+import { mayEnter } from "@/lib/planGate";
+import { redirect } from "next/navigation";
 
-export default function Home() {
+export default async function Home() {
+  // a member doesn't come here to be sold a place on the waitlist
+  const enters = (m: Member) => mayEnter(m.meta, m.admin);
+  const member = await getMember(enters);
+  if (member && enters(member)) redirect("/dashboard");
   return (
     <div className="overflow-x-clip bg-black">
       <Navbar />
