@@ -17,6 +17,8 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       IMAGES: bindings.images(),
       VINEXT_KV_CACHE: bindings.kv(),
+      // every setting made in the dashboard has to be named here, or Cloudflare refuses to publish
+      ADMIN_USER_IDS: bindings.secret(),
       CLERK_SECRET_KEY: bindings.secret(),
       KINGUIN_API_KEY: bindings.secret(),
       RAWG_API_KEY: bindings.secret(),
