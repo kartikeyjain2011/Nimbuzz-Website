@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EndOtherSession } from "../play/EndSession";
 import { clock, hm, useUsage } from "../useUsage";
 
 /** Sidebar card: gaming hours left this month, a progress bar, the reset date, and the live session timer. */
@@ -41,6 +42,7 @@ export function UsageCard() {
             <span className="font-mono tabular-nums">{clock(u.liveElapsed)}</span>
           </Link>
         )}
+        {live && <EndOtherSession sessionId={live.sessionId} title={live.game.title} paid={!!live.runningAt} className="h-8 w-full text-[11px]" />}
         {out && <p className="text-[10px] text-[#ff8a8a]">You&apos;ve used this month&apos;s hours. Play resumes on {resets}.</p>}
       </div>
     </div>

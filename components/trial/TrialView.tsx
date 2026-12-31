@@ -4,7 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRawg } from "../RawgArt";
 import { Highlight } from "../ui";
+import { useGames } from "../Games";
 import { catalog } from "@/lib/dashboard";
+import { canStart } from "@/lib/gameCatalog";
 import { resolveSlug } from "@/lib/gameDetail";
 import { requiredPlan, tier, TRIAL } from "@/lib/plans";
 import { useTrial } from "./useTrial";
@@ -14,6 +16,8 @@ const trialGames = catalog.filter((g) => tier(requiredPlan(resolveSlug(g.title))
 
 function GamePicker() {
   const rawg = useRawg();
+  const { games, live } = useGames();
+  const choice = live ? games.filter((g) => canStart(g) && tier(g.plan) <= tier("trial")).sort((a, b) => b.reviews - a.reviews) : trialGames;
   return (
     <section className="flex flex-col gap-5">
       <div>
@@ -21,7 +25,7 @@ function GamePicker() {
         <p className="mt-1 text-sm text-[#9a9a9a]">You&apos;ll join the trial queue; the timer starts when your rig is ready, not while it boots.</p>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {trialGames.map((g) => {
+        {choice.map((g) => {
           const src = rawg.image(g.title, g.image);
           const slug = resolveSlug(g.title);
           return (

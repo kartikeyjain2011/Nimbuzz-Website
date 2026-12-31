@@ -4,9 +4,9 @@ import { dashIcon } from "@/lib/dashboard";
 import { Icon } from "../ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { GameSearch } from "./GameSearch";
 import { ChevronIcon, MenuIcon } from "./icons";
 
-const SearchIcon = ({ className }: { className?: string }) => <Icon name={dashIcon("boxicons_search")} className={className} />;
 const BellIcon = ({ className }: { className?: string }) => <Icon name={dashIcon("ant-design_bell-outlined")} className={className} />;
 const SettingsIcon = ({ className }: { className?: string }) => <Icon name={dashIcon("hugeicons_setting-07")} className={className} />;
 
@@ -34,14 +34,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
       </div>
 
       <div className="flex items-center gap-2.5">
-        <label className={`group flex h-8 w-[180px] items-center gap-1.5 rounded-[20px] px-2.5 transition-[width] duration-500 ease-snap focus-within:w-[260px] sm:w-[220px] ${glass}`}>
-          <SearchIcon className="size-[18px] shrink-0 text-[#888] transition-colors group-focus-within:text-brand" />
-          <input
-            type="search"
-            placeholder="Search..."
-            className="w-full bg-transparent text-xs font-medium text-white placeholder:text-[#888] focus:outline-none"
-          />
-        </label>
+        <GameSearch className={glass} />
         <button type="button" aria-label="Notifications" className={`relative flex size-[34px] items-center justify-center rounded-full text-[#888] transition-colors hover:text-white ${glass}`}>
           <BellIcon className="size-[18px]" />
           <span className="absolute top-1.5 right-2 size-2 animate-pulse rounded-full bg-brand" />

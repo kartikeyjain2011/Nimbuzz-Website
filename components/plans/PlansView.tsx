@@ -1,8 +1,10 @@
 "use client";
 
-import { SignOutButton } from "@clerk/nextjs";
+import { SignOutButton, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { planListParams, planParams, trackConversion } from "@/lib/conversions";
+import { waitlistGate } from "@/lib/planGate";
 import { inr, planById, plans, type PlanId } from "@/lib/plans";
 import { dashIcon } from "@/lib/dashboard";
 import { usePricing } from "../usePricing";
@@ -10,6 +12,7 @@ import { useSubscription } from "../useSubscription";
 import { PlanGames } from "./PlanGames";
 import { FoundingBanner, PlanPrice, TrialTeaser } from "./PlanPrice";
 import { Highlight, Icon, NimbusMark } from "../ui";
+import { PreLaunchNote } from "../waitlist/PreLaunchNote";
 
 const cardBase = "relative flex flex-col overflow-hidden rounded-[24px] p-6 backdrop-blur-[6px] transition-all duration-300 ease-snap";
 const cardIdle = "bg-card shadow-card outline outline-1 -outline-offset-1 outline-card-line hover:-translate-y-1 hover:outline-white/30";
@@ -31,12 +34,25 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
   const s = useSubscription();
   const router = useRouter();
   const pricing = usePricing();
+  const { user } = useUser();
   const [selected, setSelected] = useState<PlanId>(initialPlan ?? "performance");
   const paid = s.plan !== null;
 
   useEffect(() => {
     if (paid) router.replace(next);
   }, [paid, next, router]);
+
+  useEffect(() => {
+    void trackConversion("view_item", planListParams((id) => pricing.price(id).total), user);
+    // one ViewContent per visit to the plan picker
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const select = (id: PlanId) => {
+    if (id === selected) return;
+    setSelected(id);
+    void trackConversion("add_to_cart", planParams(id, pricing.price(id).total), user);
+  };
 
   const busy = s.busy !== null;
   // checkout finished but the charge hasn't landed yet ("authenticated"): don't let them pay twice
@@ -76,7 +92,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
           role="alert"
           className={`mx-auto max-w-[680px] rounded-md px-4 py-3 text-center text-sm outline outline-1 -outline-offset-1 ${settling && !s.error ? "bg-brand/10 text-[#9be3b4] outline-brand/40" : "bg-[#ED0C0C]/10 text-[#ff8a8a] outline-[#ED0C0C]/40"}`}
         >
-          {s.error ?? "Your bank is still confirming the payment. This page will open your dashboard automatically once it's charged."}
+          {s.error ?? `Your bank is still confirming the payment. This page will open your ${waitlistGate ? "waitlist spot" : "dashboard"} automatically once it's charged.`}
         </p>
       )}
 
@@ -88,7 +104,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
           <button
             key={p.id}
             type="button"
-            onClick={() => setSelected(p.id)}
+            onClick={() => select(p.id)}
             aria-pressed={selected === p.id}
             className={`${planCardClass(selected === p.id)} gap-5 pt-14 text-left`}
           >
@@ -117,6 +133,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
       </div>
 
       <div className="mx-auto flex w-full max-w-[420px] flex-col items-center gap-2">
+        <PreLaunchNote className="mb-3" />
         <button
           type="button"
           disabled={!s.isLoaded || busy || settling || paid}
@@ -124,7 +141,13 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
           className="flex h-[50px] w-full items-center justify-center gap-2 rounded-md bg-brand text-base font-bold text-white shadow-glow transition-opacity disabled:opacity-60"
         >
           {(busy || paid) && <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-          {paid ? "Opening your dashboard…" : busy ? "Waiting for payment…" : `Pay ${inr(pricing.price(selected).total)} for ${planById(selected).name} (1 year) & start streaming`}
+          {paid
+            ? `Opening your ${waitlistGate ? "waitlist spot" : "dashboard"}…`
+            : busy
+              ? "Waiting for payment…"
+              : waitlistGate
+                ? `Pay ${inr(pricing.price(selected).total)} (1 year) & join the waitlist`
+                : `Pay ${inr(pricing.price(selected).total)} for ${planById(selected).name} (1 year) & start streaming`}
         </button>
         <p className="text-center text-xs text-[#888]">Secure payment by Razorpay.</p>
       </div>

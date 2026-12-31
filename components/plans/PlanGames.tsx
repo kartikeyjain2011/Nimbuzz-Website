@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import { useRawg } from "../RawgArt";
+import { useGames } from "../Games";
 import { catalog } from "@/lib/dashboard";
+import { canStart } from "@/lib/gameCatalog";
 import { resolveSlug } from "@/lib/gameDetail";
 import { requiredPlan, tier, type PlanId } from "@/lib/plans";
 
@@ -11,8 +13,11 @@ const SHOW = 6;
 /** Small game covers on a plan card: what you can play on this plan (plan-exclusive titles first). */
 export function PlanGames({ id, compact = false }: { id: PlanId; compact?: boolean }) {
   const rawg = useRawg();
-  const games = catalog
-    .map((g) => ({ ...g, need: requiredPlan(resolveSlug(g.title)) }))
+  const library = useGames();
+  const all = library.live
+    ? library.games.filter(canStart).sort((a, b) => b.reviews - a.reviews).map((g) => ({ title: g.title, image: g.image, need: g.plan as PlanId }))
+    : catalog.map((g) => ({ title: g.title, image: g.image, need: requiredPlan(resolveSlug(g.title)) as PlanId }));
+  const games = all
     .filter((g) => tier(g.need) <= tier(id))
     .sort((a, b) => Number(b.need === id && id !== "standard") - Number(a.need === id && id !== "standard"));
   const exclusive = id !== "standard" ? games.filter((g) => g.need === id).length : 0;
@@ -23,7 +28,7 @@ export function PlanGames({ id, compact = false }: { id: PlanId; compact?: boole
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-[#9a9a9a]">
-        {games.length}+ games to play{exclusive ? <span className="text-[#9be3b4]"> · {exclusive} only on this plan</span> : null}
+        {games.length}{library.live ? "" : "+"} games to play{exclusive ? <span className="text-[#9be3b4]"> · {exclusive} only on this plan</span> : null}
       </p>
       <div className="flex items-center">
         {shown.map((g, i) => {

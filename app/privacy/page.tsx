@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <LegalPage
       current="/privacy"
       title="Privacy Policy"
-      updated="11 December 2026"
+      updated="23 December 2026"
       intro={
         <>
           This policy explains how {COMPANY.legalName} (&ldquo;Nimbus&rdquo;, &ldquo;we&rdquo;) collects, uses and protects your personal data when you use {COMPANY.site} and the
@@ -38,6 +38,10 @@ export default function PrivacyPage() {
             <strong>Technical data</strong> — IP address, browser and device information, network quality (latency, packet loss) and error logs needed to deliver and secure the stream.
           </li>
           <li>
+            <strong>Advertising and analytics data</strong> — pages you view, actions such as signing up, starting a checkout or paying, and identifiers from cookies and similar
+            technologies, collected through the tools listed in section 3.
+          </li>
+          <li>
             <strong>Communications</strong> — messages you send to our support team.
           </li>
         </ul>
@@ -52,9 +56,10 @@ export default function PrivacyPage() {
           <li>To start cloud gaming sessions, stream games to your device and track the gaming hours included in your plan.</li>
           <li>To send transactional emails — receipts, payment failures, waitlist confirmations and important service notices.</li>
           <li>To prevent fraud, bots and abuse (for example through security checks) and to keep the service reliable.</li>
-          <li>To improve Nimbus using aggregated, non-identifying statistics.</li>
+          <li>To understand how people use our website and to improve Nimbus.</li>
+          <li>To measure our advertising and show our ads to people who may be interested in Nimbus.</li>
         </ul>
-        <p>We do not sell your personal data, and we do not use it for third-party advertising.</p>
+        <p>We do not sell your personal data.</p>
       </section>
 
       <section>
@@ -77,6 +82,17 @@ export default function PrivacyPage() {
             <strong>Game launchers</strong> (Steam, Epic Games, GOG) — when you sign in to your own launcher account inside a session; their own privacy policies apply.
           </li>
         </ul>
+        <p>We also use advertising and analytics services, which receive the advertising and analytics data described in section 1:</p>
+        <ul>
+          <li>
+            <strong>Google</strong> (Tag Manager, Analytics and Ads), <strong>Meta</strong> (Facebook and Instagram) and <strong>X</strong> — to measure visits, sign-ups and purchases,
+            including those that come from our ads. When you are signed in, we may also share your email address, phone number and name with them in hashed (scrambled) form so they can
+            match an action on our site to an account on theirs.
+          </li>
+          <li>
+            <strong>Microsoft Clarity</strong> — recordings of how visitors move through our pages, such as clicks and scrolling, so we can find and fix problems.
+          </li>
+        </ul>
         <p>We may also disclose data when required by law, a court order or a government authority.</p>
       </section>
 
@@ -93,8 +109,8 @@ export default function PrivacyPage() {
       <section>
         <h2>5. Cookies</h2>
         <p>
-          We use essential cookies to keep you signed in and secure your session, and to remember preferences. We do not use advertising cookies. Blocking essential cookies will stop
-          sign-in from working.
+          We use essential cookies to keep you signed in and secure your session, and to remember preferences. We also use analytics and advertising cookies from Google, Meta, X and
+          Microsoft. You can block or delete cookies in your browser settings. Blocking essential cookies will stop sign-in from working.
         </p>
       </section>
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { catalog } from "./dashboard";
+import type { CloudGame } from "./gameCatalog";
 import { slugify } from "./gameDetail";
 import { getRawgArtMap, getRawgList, type RawgArt } from "./rawg";
 
@@ -37,3 +38,7 @@ export async function getRawgFeed(): Promise<RawgFeed> {
 /** Every RAWG feed game, keyed by slugified title so `resolveSlug(title)` finds it. */
 export const feedArt = (feed: RawgFeed) =>
   Object.fromEntries([...feed.popular, ...feed.newReleases, ...feed.topRated, ...feed.upcoming].map((g) => [slugify(g.title), g]));
+
+/** Pictures of the installed games in the same shape, so every card finds them by title. */
+export const catalogArt = (games: CloudGame[]): Record<string, RawgArt> =>
+  Object.fromEntries(games.flatMap((g) => (g.image ? [[g.slug, { slug: g.slug, title: g.title, image: g.image, trailer: g.trailer, screenshots: g.backdrop ? [g.backdrop] : [], rating: g.rating, genres: g.genres }]] : [])));

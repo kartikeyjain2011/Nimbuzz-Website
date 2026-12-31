@@ -2,6 +2,9 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { useCallback } from "react";
+import type { LauncherOption } from "./gameCatalog";
+import type { ActivePlanId } from "./plans";
+import type { StreamDescriptor } from "./stream/signaling";
 
 /** Nimbus API (NestJS backend). Unset = website runs in demo mode. */
 export const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
@@ -56,15 +59,70 @@ export type QueueEntry = {
   etaMinutes: number;
 };
 
+/** Does the player own the game? Asked before anything is started. */
+export type Ownership = {
+  state: "owned" | "free" | "not_owned" | "link" | "private" | "busy" | "store_checks";
+  /** may a machine be started? */
+  ok: boolean;
+  launcher: { id: string; name: string } | null;
+  message: string;
+  storeUrl: string | null;
+  account: string | null;
+};
+
+export type StoreLink = {
+  id: "steam" | "epic" | "ubisoft" | "ea";
+  name: string;
+  /** can be linked on the store's own web page; the others link themselves at the first check */
+  canLink: boolean;
+  linked: boolean;
+  account: string | null;
+  linkedAt: string | null;
+  /** our games of this store: how many are the player's, and how many there are */
+  owned: number;
+  of: number;
+};
+
+/** The game of a session, from "open it" to "it runs". */
+export type LaunchView = {
+  state: "queued" | "opening" | "sign_in" | "starting" | "running" | "closed" | "failed";
+  launcher: { id: string; name: string };
+  /** other programs it hands over to, e.g. Rockstar Games Launcher */
+  needs: string[];
+  /** what is happening, in a sentence for the player */
+  message: string;
+  canRetry: boolean;
+  attempt: number;
+  /** false = this launcher doesn't say whether someone is signed in; the player has to look */
+  signInKnown?: boolean;
+  /** other games that were stopped in this session, and the last one's title */
+  blocked?: number;
+  blockedTitle?: string | null;
+  /** the store waits for the player's answer in the picture */
+  asks?: boolean;
+  /** the store has said that the signed-in account owns the game */
+  verified?: boolean;
+  /** the game's own program is there: the store's part is over */
+  started?: boolean;
+  /** nothing is counted yet: paid time starts once the store has started the game */
+  free?: boolean;
+  /** where the store sells it */
+  storeUrl?: string | null;
+};
+
 export type RigSession = {
   id: string;
   status: "starting" | "running" | "ended" | "failed";
   failReason?: string | null;
+  endReason?: string | null;
   resolution?: string | null;
   fps?: number | null;
+  /** the plan has one fixed picture: nothing about it can be changed */
+  pictureLocked?: boolean;
   vmName?: string | null;
   region: { id: string; name: string };
-  stream: { url: string | null; signalingUrl: string; token: string } | null;
+  stream: StreamDescriptor | null;
+  launch?: LaunchView | null;
 };
 
 export type ApiGame = {
@@ -77,4 +135,23 @@ export type ApiGame = {
   installed: boolean;
   launcher?: string | null;
   installBytes?: number | null;
+  /** the plan it needs, and what it can be started with now (none = not playable) */
+  plan?: ActivePlanId;
+  launchers?: LauncherOption[];
+  /** why it can't be started yet, when it is on our disks anyway */
+  problem?: string | null;
+  ratingsCount?: number | null;
+  logo?: string | null;
+  trailer?: string | null;
+  about?: string | null;
+  developers?: string[];
+  publishers?: string[];
+  platforms?: string[];
+  screenshots?: string[];
+  metacritic?: number | null;
+  releasedAt?: string | null;
+  esrb?: string | null;
 };
+
+/** A saved game of the signed-in player. */
+export type ApiLibraryItem = { gameSlug: string; favorite: boolean; addedAt: string; lastPlayed: string | null; playtimeMinutes: number; game: Pick<ApiGame, "slug" | "title" | "poster" | "backdrop"> };

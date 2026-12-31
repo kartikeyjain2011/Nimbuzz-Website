@@ -12,6 +12,7 @@ import { useSubscription } from "../useSubscription";
 import { scenes } from "@/lib/media";
 import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
+import { PreLaunchNote } from "../waitlist/PreLaunchNote";
 
 const fmtDate = (unix?: number) => (unix ? new Date(unix * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : undefined);
 
@@ -146,6 +147,7 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
 
         <Reveal step="second">
           <FoundingBanner />
+          {s.isLoaded && !s.plan && <PreLaunchNote className="mx-auto mt-4 max-w-[680px]" />}
         </Reveal>
 
         <Reveal step="third">

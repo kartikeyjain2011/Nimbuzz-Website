@@ -1,7 +1,9 @@
 "use client";
 
+import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { planListParams, planParams, trackConversion } from "@/lib/conversions";
 import { currentPlan, inr, planById, plans, type PlanId } from "@/lib/plans";
 import { usePricing } from "../usePricing";
 import { PlanGames } from "../plans/PlanGames";
@@ -11,6 +13,7 @@ import { dashIcon } from "@/lib/dashboard";
 import { Highlight, Icon } from "../ui";
 import { waitlistGate } from "@/lib/planGate";
 import { planCardClass, SelectedBadge } from "../plans/PlansView";
+import { PreLaunchNote } from "./PreLaunchNote";
 import { Turnstile, turnstileSiteKey, type TurnstileHandle } from "./Turnstile";
 import { useWaitlist, type WaitlistEntry } from "./useWaitlist";
 
@@ -68,6 +71,19 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
   const [selected, setSelected] = useState<PlanId>(initialPlan ?? "performance");
   const [token, setToken] = useState<string | null>(null);
   const captcha = useRef<TurnstileHandle>(null);
+  const { user } = useUser();
+
+  useEffect(() => {
+    void trackConversion("view_item", planListParams((id) => pricing.price(id).total), user);
+    // one ViewContent per visit to the waitlist plan picker
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const select = (id: PlanId) => {
+    if (id === selected) return;
+    setSelected(id);
+    void trackConversion("add_to_cart", planParams(id, pricing.price(id).total), user);
+  };
 
   if (w.entry && w.entry.status !== "failed") return <Reserved entry={w.entry} reserved={w.reserved} onUpgraded={() => void w.reload()} />;
 
@@ -116,7 +132,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
             <button
               key={p.id}
               type="button"
-              onClick={() => setSelected(p.id)}
+              onClick={() => select(p.id)}
               disabled={w.hasPlan && !owned}
               aria-pressed={active}
               className={`${planCardClass(picked)} gap-5 pt-14 text-left disabled:opacity-40 disabled:hover:translate-y-0`}
@@ -147,6 +163,7 @@ export function WaitlistView({ initialPlan }: { initialPlan?: PlanId }) {
       </div>
 
       <div className="mx-auto flex w-full max-w-[420px] flex-col items-center gap-2">
+        {!w.hasPlan && <PreLaunchNote className="mb-3" />}
         {w.isLoaded && w.isSignedIn && <Turnstile ref={captcha} onToken={setToken} />}
         {!w.isLoaded ? null : !w.isSignedIn ? (
           <Link href={signInHref} className="flex h-[50px] w-full items-center justify-center rounded-md bg-brand text-base font-bold text-white shadow-glow">

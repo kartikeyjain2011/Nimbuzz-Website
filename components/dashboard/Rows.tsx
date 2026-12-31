@@ -9,7 +9,9 @@ import { Reveal } from "../Reveal";
 import { ChevronIcon, PlayIcon } from "./icons";
 import { useRawg } from "../RawgArt";
 import { TrailerVideo } from "../TrailerVideo";
+import { ago, playedText } from "@/lib/gameCatalog";
 import { useLaunch } from "./Launcher";
+import { useLibrary } from "./Library";
 
 /** Horizontal scroller with fade edge and arrow buttons. */
 export function Scroller({ children, gap = "gap-[19px]" }: { children: ReactNode; gap?: string }) {
@@ -52,7 +54,8 @@ export function RowHeader({ title, href = "/dashboard/games", children }: { titl
   );
 }
 
-function Fallback({ title }: { title: string }) {
+/** For a game without a picture of its own: never another game's. */
+export function Fallback({ title }: { title: string }) {
   return (
     <div className="absolute inset-0 flex items-start justify-end bg-[radial-gradient(circle_at_30%_20%,rgba(22,163,74,0.35),transparent_60%),linear-gradient(160deg,#1a1f1c,#0a0a0a)] p-3">
       <span className="text-[40px] leading-none font-bold text-white/10">{title.charAt(0)}</span>
@@ -120,9 +123,9 @@ export function DashPoster({ title, image: localImage, small = false }: DashGame
   );
 }
 
-type ContinueGame = { title: string; image?: string; hours: number; progress: number };
+type ContinueGame = { title: string; image?: string; minutes: number; lastPlayed: string };
 
-export function ContinueCard({ title, image: localImage, hours, progress }: ContinueGame) {
+export function ContinueCard({ title, image: localImage, minutes, lastPlayed }: ContinueGame) {
   const launch = useLaunch();
   const image = useRawg().image(title, localImage);
   return (
@@ -136,16 +139,10 @@ export function ContinueCard({ title, image: localImage, hours, progress }: Cont
       <Link href={gameHref(title)} aria-label={`View ${title}`} draggable={false} className="absolute inset-0" />
       <div className="pointer-events-none absolute bottom-3 left-[11px] flex w-[243px] flex-col gap-1.5">
         <p className="text-base text-white">{title}</p>
-        <div className="h-1 w-[165px] overflow-hidden rounded-full bg-[#333338]">
-          <div
-            className="h-full origin-left animate-[bar-grow_1.2s_cubic-bezier(0.16,1,0.3,1)_0.4s_both] rounded-full bg-[linear-gradient(90deg,#7C3AED_0%,#A855FF_100%)]"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
         <p className="flex items-center gap-1.5 text-xs">
-          <span className="text-[#D0D0D0]">{hours}H played</span>
+          <span className="text-[#D0D0D0]">{playedText(minutes)} played</span>
           <span className="h-3.5 w-px bg-white/60" />
-          <span className="text-[#B9B9B9]">{progress}%</span>
+          <span className="text-[#B9B9B9]">{ago(lastPlayed)}</span>
         </p>
       </div>
       <button type="button" onClick={() => launch(title)} aria-label={`Resume ${title}`} className="absolute right-3 bottom-3 flex size-6 items-center justify-center rounded-[4.4px] bg-brand text-white shadow-[0_0_36px_1.5px_rgba(22,163,74,0.28)] transition-transform duration-300 group-hover:scale-125">
@@ -155,16 +152,21 @@ export function ContinueCard({ title, image: localImage, hours, progress }: Cont
   );
 }
 
-export function ContinueRow({ games }: { games: ContinueGame[] }) {
+/** What the player really played, the latest first. Nothing before their first session. */
+export function ContinueRow() {
+  const { recent } = useLibrary();
+  if (!recent.length) return null;
   return (
-    <Reveal step="first" className="flex flex-col gap-4">
-      <RowHeader title="Continue Playing" href="/dashboard/library" />
-      <Scroller>
-        {games.map((g) => (
-          <ContinueCard key={g.title} {...g} />
-        ))}
-      </Scroller>
-    </Reveal>
+    <div id="continue" className="scroll-mt-20">
+      <Reveal step="first" className="flex flex-col gap-4">
+        <RowHeader title="Continue Playing" href="/dashboard/library" />
+        <Scroller>
+          {recent.slice(0, 10).map((g) => (
+            <ContinueCard key={g.slug} title={g.title} image={g.image} minutes={g.minutes ?? 0} lastPlayed={g.lastPlayed!} />
+          ))}
+        </Scroller>
+      </Reveal>
+    </div>
   );
 }
 
