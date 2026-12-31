@@ -1,17 +1,17 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { emptyFeed, type RawgFeed } from "./art";
 import { catalog } from "./dashboard";
-import type { CloudGame } from "./gameCatalog";
 import { slugify } from "./gameDetail";
 import { getRawgArtMap, getRawgList, type RawgArt } from "./rawg";
+import { remember } from "./remember.server";
 
-export const getCatalogArt = () => getRawgArtMap(catalog.map((g) => ({ key: slugify(g.title), title: g.title })));
-
-export type RawgFeed = { popular: RawgArt[]; newReleases: RawgArt[]; topRated: RawgArt[]; upcoming: RawgArt[] };
+const getCatalogArt = () => getRawgArtMap(catalog.map((g) => ({ key: slugify(g.title), title: g.title })));
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Live RAWG lists, minus anything already in the local catalog. */
-export async function getRawgFeed(): Promise<RawgFeed> {
+async function getRawgFeed(): Promise<RawgFeed> {
   const now = new Date();
   const yearAhead = new Date(now.getTime() + 365 * 864e5);
   const local = new Set(catalog.map((g) => slugify(g.title)));
@@ -35,10 +35,21 @@ export async function getRawgFeed(): Promise<RawgFeed> {
   return { popular: fresh(popular), newReleases: fresh(newReleases), topRated: fresh(topRated), upcoming: fresh(upcoming) };
 }
 
-/** Every RAWG feed game, keyed by slugified title so `resolveSlug(title)` finds it. */
-export const feedArt = (feed: RawgFeed) =>
-  Object.fromEntries([...feed.popular, ...feed.newReleases, ...feed.topRated, ...feed.upcoming].map((g) => [slugify(g.title), g]));
+type Artwork = { made: Record<string, RawgArt>; feed: RawgFeed };
 
-/** Pictures of the installed games in the same shape, so every card finds them by title. */
-export const catalogArt = (games: CloudGame[]): Record<string, RawgArt> =>
-  Object.fromEntries(games.flatMap((g) => (g.image ? [[g.slug, { slug: g.slug, title: g.title, image: g.image, trailer: g.trailer, screenshots: g.backdrop ? [g.backdrop] : [], rating: g.rating, genres: g.genres }]] : [])));
+/**
+ * All artwork of the site as one entry. Put together from about 300 answers of RAWG and Steam, so no page may do that itself:
+ * it is kept for hours, and while it is renewed everyone gets the last one.
+ */
+const together = unstable_cache(
+  async (): Promise<Artwork> => {
+    const [made, feed] = await Promise.all([getCatalogArt(), getRawgFeed()]);
+    // no answers at all is a problem over there, not a site without pictures: don't keep that
+    if (!Object.keys(made).length && !feed.popular.length) throw new Error("no artwork");
+    return { made, feed };
+  },
+  ["site-artwork", "1"],
+  { revalidate: 6 * 60 * 60 },
+);
+
+export const getArtwork = (): Promise<Artwork> => remember("artwork", 10 * 60, () => together().catch(() => ({ made: {}, feed: emptyFeed })), (a) => a.feed.popular.length > 0 || Object.keys(a.made).length > 0);

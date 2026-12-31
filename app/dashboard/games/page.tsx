@@ -5,7 +5,7 @@ import { catalog, gamesPageFeatured, genres, type CatalogGame } from "@/lib/dash
 import { canStart, filterGenres } from "@/lib/gameCatalog";
 import { getCatalog } from "@/lib/gameCatalog.server";
 import { slugify } from "@/lib/gameDetail";
-import { getRawgFeed } from "@/lib/rawgArt.server";
+import { getArtwork } from "@/lib/rawgArt.server";
 
 export const metadata: Metadata = {
   title: "Games — Nimbus",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const toGenres = (names: string[]) => filterGenres(names, genres);
 
 export default async function GamesPage() {
-  const [feed, library] = await Promise.all([getRawgFeed(), getCatalog()]);
+  const [{ feed }, library] = await Promise.all([getArtwork(), getCatalog()]);
   if (library.live) {
     // what can be played first, then what is installed but still waits for something
     const games = [...library.games].sort((a, b) => Number(canStart(b)) - Number(canStart(a)) || b.reviews - a.reviews || a.title.localeCompare(b.title));

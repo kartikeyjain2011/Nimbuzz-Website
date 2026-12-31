@@ -105,6 +105,8 @@ export type LaunchView = {
   blockedTitle?: string | null;
   /** the store waits for the player's answer in the picture */
   asks?: boolean;
+  /** that answer is a sign-in to a second store */
+  signIn?: boolean;
   /** the store has said that the signed-in account owns the game */
   verified?: boolean;
   /** the game's own program is there: the store's part is over */

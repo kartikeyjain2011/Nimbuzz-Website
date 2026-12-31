@@ -1,41 +1,20 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import type { Typed } from "@/lib/controller/keyboard";
-import { padBack, padOwner, setPadInHands, setPadOwner, usePadInHands, usePadOwner } from "@/lib/controller/owner";
-import { applySettings, connectedPads, PAD, padFamily, PadReader, readPad, together, type Direction, type PadFamily } from "@/lib/controller/pad";
-import { choose, closeWindow, currentThing, firstThing, isSlider, isWritable, scrollerOf, slide, stepFrom, topWindow, write, type Writable } from "@/lib/controller/page";
+import { padBack, padOwner, setPadInHands, usePadInHands, usePadOwner } from "@/lib/controller/owner";
+import { applySettings, connectedPads, PAD, padFamily, PadReader, readPad, together, type Direction } from "@/lib/controller/pad";
+import { choose, closeWindow, currentThing, firstThing, isSlider, isWritable, scrollerOf, slide, stepFrom, topWindow } from "@/lib/controller/page";
 import { getControllerPreferences, useControllerPreferences } from "@/lib/controller/preferences";
-import { Keyboard } from "./Keyboard";
 import { PadButton } from "./PadButton";
 
 /** What LB and RB go through. */
 const parts = ["/dashboard", "/dashboard/games", "/dashboard/library", "/dashboard/store", "/dashboard/settings"];
 
-/** The keyboard on the screen for a field of this page. */
-function FieldKeyboard({ field, family, swap, onDone }: { field: Writable; family: PadFamily; swap: boolean; onDone: () => void }) {
-  const [text, setText] = useState(field.value);
-  useEffect(() => {
-    const follow = () => setText(field.value);
-    field.addEventListener("input", follow);
-    return () => field.removeEventListener("input", follow);
-  }, [field]);
-  const type = (t: Typed) => {
-    if ("text" in t) return write(field, field.value + t.text);
-    if (t.does === "erase") return write(field, field.value.slice(0, -1));
-    if (t.does === "enter") field.form?.requestSubmit();
-    onDone();
-  };
-  const secret = field instanceof HTMLInputElement && field.type === "password";
-  const title = field.getAttribute("aria-label") ?? field.labels?.[0]?.innerText ?? field.getAttribute("placeholder") ?? "Text";
-  return <Keyboard title={title} text={secret ? "•".repeat(text.length) : text} enter={field.form ? "Enter" : "Done"} family={family} swap={swap} onType={type} />;
-}
-
 /**
  * The whole website with a controller: a green frame shows where you are, the D-pad or the left stick moves it, and the usual
- * buttons do the usual things. It sleeps as long as no controller is used, and leaves it to the game while one is played.
+ * buttons do the usual things. Text fields are only chosen: the keyboard on the screen is for a store's sign-in (StreamScreen). It sleeps as long as no controller is used, and leaves it to the game while one is played.
  */
 export function ControllerNav() {
   const router = useRouter();
@@ -43,7 +22,6 @@ export function ControllerNav() {
   const prefs = useControllerPreferences();
   const owner = usePadOwner();
   const family = usePadInHands();
-  const [field, setField] = useState<Writable | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   /** Where they were in a window, for when the one above it closes. */
   const were = useRef(new WeakMap<Element, HTMLElement>());
@@ -78,14 +56,6 @@ export function ControllerNav() {
     [enter],
   );
 
-  const done = useCallback(() => {
-    setField((f) => {
-      // a search shows what it found as a list below: that is where they want to go
-      if (f) setTimeout(() => go((topWindow() !== document.body && firstThing(topWindow())) || f), 60);
-      return null;
-    });
-  }, [go]);
-
   const move = useCallback(
     (to: Direction) => {
       const where = topWindow();
@@ -104,7 +74,7 @@ export function ControllerNav() {
       switch (button) {
         case PAD.a: {
           const at = here(where);
-          if (isWritable(at)) setField(at);
+          if (isWritable(at)) at.focus();
           else if (at instanceof HTMLSelectElement) {
             at.selectedIndex = (at.selectedIndex + 1) % at.options.length;
             at.dispatchEvent(new Event("change", { bubbles: true }));
@@ -117,14 +87,9 @@ export function ControllerNav() {
           if (padBack() || closeWindow()) return;
           if (pathname !== "/dashboard" && pathname !== "/") router.back();
           return;
-        case PAD.y: {
-          if (inWindow) return;
-          const search = [...document.querySelectorAll<HTMLInputElement>('input[type="search"]')].find((i) => i.checkVisibility?.() ?? true);
-          if (!search) return router.push("/dashboard/games");
-          go(search);
-          setField(search);
+        case PAD.y:
+          if (!inWindow) router.push("/dashboard/games");
           return;
-        }
         case PAD.lb:
         case PAD.rb: {
           if (inWindow || !pathname.startsWith("/dashboard")) return;
@@ -196,20 +161,12 @@ export function ControllerNav() {
     };
   }, []);
 
-  // the keyboard has the controller to itself
-  useEffect(() => {
-    if (!field) return;
-    setPadOwner("keys");
-    return () => setPadOwner("web");
-  }, [field]);
-
   // a mouse, a key or a finger: the frame goes away until the controller is used again
   useEffect(() => {
     if (!family) return;
     const away = (e: Event) => {
       if (!e.isTrusted || (e instanceof MouseEvent && e.type === "mousemove" && Math.hypot(e.movementX, e.movementY) < 4)) return;
       setPadInHands(null);
-      setField(null);
     };
     const events = ["mousemove", "pointerdown", "keydown"] as const;
     for (const name of events) window.addEventListener(name, away, true);
@@ -219,7 +176,7 @@ export function ControllerNav() {
   }, [family]);
 
   // the frame lies over the thing they are at, wherever it goes
-  const showing = on && !!family && (owner === "web" || !!field);
+  const showing = on && !!family && owner === "web";
   useEffect(() => {
     if (!showing) return;
     let top: HTMLElement | null = null;
@@ -270,13 +227,12 @@ export function ControllerNav() {
     <>
       <style>{`:focus { outline: none !important }`}</style>
       <div ref={frame} aria-hidden data-pad-frame className="pointer-events-none fixed top-0 left-0 z-[99] opacity-0 shadow-[0_0_0_3px_#22C55E,0_0_24px_4px_rgba(34,197,94,0.45)]" />
-      {field && <FieldKeyboard key={field.name || field.id} field={field} family={family} swap={prefs.swapFace} onDone={done} />}
-      {prefs.hints && !field && (
+      {prefs.hints && (
         <p data-pad-hints className="pointer-events-none fixed right-3 bottom-3 z-[97] flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-x-4 gap-y-1.5 rounded-full bg-black/80 px-4 py-2 text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur-md">
           {hint("a", "Select")}
           {hint("b", "Back")}
           <span className="hidden items-center gap-4 sm:flex">
-            {hint("y", "Search")}
+            {hint("y", "Games")}
             <span className="flex items-center gap-1.5">
               <PadButton name="lb" family={family} />
               <PadButton name="rb" family={family} />

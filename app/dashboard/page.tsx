@@ -5,7 +5,7 @@ import { canStart, filterGenres, type CloudGame } from "@/lib/gameCatalog";
 import { getCatalog } from "@/lib/gameCatalog.server";
 import { slugify } from "@/lib/gameDetail";
 import type { RawgArt } from "@/lib/rawg";
-import { getRawgFeed } from "@/lib/rawgArt.server";
+import { getArtwork } from "@/lib/rawgArt.server";
 
 const toRow = (games: RawgArt[]): DashGame[] => games.slice(0, 12).map((g) => ({ title: g.title, image: g.image }));
 const card = (g: CloudGame): DashGame => ({ title: g.title, image: g.image, genres: filterGenres(g.genres, genres) });
@@ -29,7 +29,7 @@ function slides(games: CloudGame[]): FeaturedGame[] {
 }
 
 export default async function DashboardHome() {
-  const [feed, catalog] = await Promise.all([getRawgFeed(), getCatalog()]);
+  const [{ feed }, catalog] = await Promise.all([getArtwork(), getCatalog()]);
   const games = catalog.games.filter(canStart);
   const by = (value: (g: CloudGame) => number, n: number) => [...games].sort((a, b) => value(b) - value(a)).slice(0, n).map(card);
 

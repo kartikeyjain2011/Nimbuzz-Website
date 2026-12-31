@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { logos, scenes, videos } from "@/lib/media";
 import { Reveal } from "../Reveal";
 import { Highlight, Icon, IconTile, SectionHeading } from "../ui";
+import { SceneVideo } from "../SceneVideo";
 
 type Step = {
   lead: string;
@@ -110,16 +111,7 @@ export function HowItWorks() {
             style={{ top: STACK_TOP + i * STACK_OFFSET }}
           >
             <div className="group relative flex size-full origin-top items-center overflow-hidden rounded-[20px] md:rounded-[30px] shadow-[0_-20px_60px_rgba(0,0,0,0.6)] outline outline-1 -outline-offset-1 outline-white/80 will-change-transform">
-              <video
-                src={step.video}
-                poster={step.poster}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                className="absolute inset-0 size-full object-cover transition-transform duration-[1200ms] ease-snap group-hover:scale-105"
-              />
+              <SceneVideo src={step.video} still={step.poster} />
               <div
                 className={`absolute inset-0 ${
                   step.align === "left"

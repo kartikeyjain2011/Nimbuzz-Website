@@ -1,18 +1,20 @@
 "use client";
 
 import Image, { type ImageProps } from "next/image";
-import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { catalogArt, emptyFeed, feedArt, type RawgFeed } from "@/lib/art";
+import type { CloudGame } from "@/lib/gameCatalog";
 import { resolveSlug } from "@/lib/gameDetail";
 import type { RawgArt } from "@/lib/rawg";
-import type { RawgFeed } from "@/lib/rawgArt.server";
 
 type Ctx = { art: Record<string, RawgArt>; feed: RawgFeed };
 
-const empty: RawgFeed = { popular: [], newReleases: [], topRated: [], upcoming: [] };
-const ArtContext = createContext<Ctx>({ art: {}, feed: empty });
+const ArtContext = createContext<Ctx>({ art: {}, feed: emptyFeed });
 
-export function RawgArtProvider({ art, feed, children }: Ctx & { children: ReactNode }) {
-  return <ArtContext.Provider value={{ art, feed }}>{children}</ArtContext.Provider>;
+/** The page brings every list once; the table of pictures by title is made from them here, not sent a second time. */
+export function RawgArtProvider({ made, feed, games, children }: { made: Ctx["art"]; feed: RawgFeed; games: CloudGame[]; children: ReactNode }) {
+  const value = useMemo(() => ({ art: { ...feedArt(feed), ...catalogArt(games), ...made }, feed }), [made, feed, games]);
+  return <ArtContext.Provider value={value}>{children}</ArtContext.Provider>;
 }
 
 /** next/image that keeps `src` when given, otherwise uses the RAWG cover for `title`. */

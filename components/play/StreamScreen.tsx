@@ -288,11 +288,13 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   const padMenu = padMenuIn === phase;
   const storeAsks = small && shows && !over_ && !failed && (signingIn || !!launch?.asks || whole);
   // whoever signs in with a controller has no keyboard at hand: it comes by itself once, and stays until they close it
-  if (storeAsks && signingIn && inHands && !offered) {
+  // only where a name and a password are typed: a store's own sign-in, or the second one a game goes on to
+  const typesHere = storeAsks && (signingIn || !!launch?.signIn);
+  if (typesHere && inHands && !offered) {
     setOffered(true);
     setTyping(true);
   }
-  const keys = storeAsks && !padMenu && typing;
+  const keys = typesHere && !padMenu && typing;
   const padFor: PadOwner = keys ? "keys" : padMenu || settingsOpen || card ? (storeAsks && !padMenu && !settingsOpen ? "store" : "web") : storeAsks ? "store" : playing && phase === "game" && !over_ ? "game" : "web";
   const openPadMenu = useCallback(
     (open: boolean) => {
@@ -303,7 +305,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
     },
     [phase, release],
   );
-  const openKeys = useCallback(() => setTyping(true), []);
+  const openKeys = useCallback(() => typesHere && setTyping(true), [typesHere]);
   const { hand } = rig;
   // Epic opens without a cursor in its field: what is typed then goes nowhere. So the first click is done for them
   const start = firstField(store.id);
@@ -410,7 +412,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       {!(over && small) && <Image src={fallbackFrame} alt="" fill priority sizes="100vw" className={small ? "object-cover opacity-20 blur-xl" : "object-cover"} />}
       {/* the same picture all the way: first through the store's small window, then as the whole page */}
       <div className={small ? (keys ? storeShellUp : storeShell) : "absolute inset-0"}>
-        {small && <StoreBar launcher={launch?.asks && yes && launch.needs[0] ? { ...store, name: `${store.name} → ${launch.needs[0]}` } : store} whole={whole} onWhole={shows && !over_ ? () => setWhole((w) => !w) : undefined} keys={keys} onKeys={storeAsks ? () => setTyping(!keys) : undefined} onClose={leave} />}
+        {small && <StoreBar launcher={launch?.asks && yes && launch.needs[0] ? { ...store, name: `${store.name} → ${launch.needs[0]}` } : store} whole={whole} onWhole={shows && !over_ ? () => setWhole((w) => !w) : undefined} keys={keys} onKeys={typesHere ? () => setTyping(!keys) : undefined} onClose={leave} />}
         <div className={small ? `relative mx-auto max-w-full overflow-hidden bg-black transition-[width] duration-500 ${over_ ? "hidden" : ""}` : "absolute inset-0"} style={small ? frameStyle(view) : undefined}>
           <video
             ref={videoRef}
