@@ -29,23 +29,35 @@ export function useLiveQueue({ slug, region, launcher, streamHref, trial, onSess
   const [starting, setStarting] = useState(false);
   const joined = useRef(false);
 
-  useEffect(() => {
-    if (!apiEnabled || joined.current) return;
-    joined.current = true;
+  const join = useCallback(() => {
     api<QueueEntry>("/queue", { method: "POST", body: { game: slug, region, ...(launcher && { launcher }), ...(trial && { trial: true }) } })
       .then(setEntry)
       .catch((e: unknown) => setError(reason(e)));
   }, [api, slug, region, launcher, trial]);
 
   useEffect(() => {
-    if (!entry || entry.status !== "waiting") return;
+    if (!apiEnabled || joined.current) return;
+    joined.current = true;
+    join();
+  }, [join]);
+
+  /** Back in line after a turn that ran out. */
+  const joinAgain = useCallback(() => {
+    setEntry(null);
+    setError(null);
+    join();
+  }, [join]);
+
+  useEffect(() => {
+    // also while it's their turn: a turn that isn't taken runs out, and the page has to say so
+    if (!entry || starting || (entry.status !== "waiting" && entry.status !== "ready")) return;
     const id = setInterval(() => {
       api<QueueEntry>(`/queue/${entry.id}`)
         .then(setEntry)
         .catch(() => {});
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [api, entry]);
+  }, [api, entry, starting]);
 
   const start = useCallback(async () => {
     if (!entry) return;
@@ -64,5 +76,5 @@ export function useLiveQueue({ slug, region, launcher, streamHref, trial, onSess
     if (entry && (entry.status === "waiting" || entry.status === "ready")) await api(`/queue/${entry.id}`, { method: "DELETE" }).catch(() => {});
   }, [api, entry]);
 
-  return { enabled: apiEnabled, entry, error, starting, start, leave };
+  return { enabled: apiEnabled, entry, error, starting, start, leave, joinAgain };
 }

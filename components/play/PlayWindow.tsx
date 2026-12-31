@@ -25,6 +25,7 @@ function InLine({ game, store, region, onSession, onAgain, leaveWith }: { game: 
   // a machine isn't taken for a page nobody looks at: it starts once they are back
   const ready = entry?.status === "ready";
   const asked = useRef(false);
+  const told = useRef(false);
   useEffect(() => {
     if (!ready) return;
     const go = () => {
@@ -32,7 +33,10 @@ function InLine({ game, store, region, onSession, onAgain, leaveWith }: { game: 
       asked.current = true;
       void start();
     };
-    if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("Nimbus", { body: `Your machine for ${game.title} is ready` });
+    if (document.hidden && !told.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      told.current = true;
+      new Notification("Nimbus", { body: `Your machine for ${game.title} is ready` });
+    }
     go();
     document.addEventListener("visibilitychange", go);
     return () => document.removeEventListener("visibilitychange", go);
@@ -72,12 +76,19 @@ function InLine({ game, store, region, onSession, onAgain, leaveWith }: { game: 
         <button type="button" onClick={onAgain} className={mainButton}>Get in line again</button>
       </StoreAnswer>
     );
-  if (entry?.status === "waiting" && !starting)
+  if (entry?.status === "waiting" && !starting) {
+    const wait = entry.etaMinutes ? `About ${entry.etaMinutes} ${entry.etaMinutes === 1 ? "minute" : "minutes"}. ` : "";
+    const busy = entry.waitReason === "game_busy";
     return (
-      <StoreBusy title={`You're number ${entry.position} in line`} body={`About ${entry.etaMinutes} ${entry.etaMinutes === 1 ? "minute" : "minutes"}. Keep this page open: ${store.name} opens here by itself.`}>
+      <StoreBusy
+        title={busy ? `Someone is playing ${game.title}` : `You're number ${entry.position} in line`}
+        body={`${busy ? `You're number ${entry.position} in line and get in when they close it. ` : ""}${wait}Keep this page open: ${store.name} opens here by itself.`}
+      >
         <button type="button" onClick={async () => { if (typeof Notification !== "undefined") await Notification.requestPermission(); }} className={otherButton}>Tell me when it&apos;s my turn</button>
       </StoreBusy>
     );
+  }
+  if (entry?.instant) return <StoreBusy title={`Launching ${game.title}`} body={`${store.name} opens first. Your gaming session starts after it says yes.`} />;
   return <StoreBusy title={`Opening ${store.name}`} body="Only the store's window opens now. Your gaming session starts after it says yes." />;
 }
 

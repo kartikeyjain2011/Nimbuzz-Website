@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui";
 import { useLiveQueue } from "./useLiveQueue";
 
@@ -64,15 +64,45 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
   const joining = live.enabled && !live.entry;
   const position = live.enabled ? (live.entry?.position ?? 0) : demoPosition;
   if (live.enabled && live.entry && firstPosition === null) setFirstPosition(Math.max(1, live.entry.position || 1));
-  const ready = live.enabled ? live.entry?.status === "ready" : position <= 0;
+  const status = live.entry?.status;
+  const ready = live.enabled ? live.starting || status === "ready" || status === "started" : position <= 0;
+  const missed = live.enabled && !live.starting && (status === "expired" || status === "cancelled");
+  // Performance never waits for a game: this screen is only there while the game is launching
+  const launching = ready && !!live.entry?.instant;
+  const gameBusy = status === "waiting" && live.entry?.waitReason === "game_busy";
   const base = live.enabled ? (firstPosition ?? Math.max(1, position)) : startPosition;
-  const progress = joining ? 8 : ready ? 100 : Math.min(100, Math.round(((base - position) / Math.max(1, base)) * 100));
-  const waitLabel = joining ? "Checking" : live.enabled && live.entry ? `~ ${live.entry.etaMinutes} min` : formatWait(position);
+  const progress = joining ? 8 : ready ? 100 : missed ? 0 : Math.max(0, Math.min(100, Math.round(((base - position) / Math.max(1, base)) * 100)));
+  const waitLabel = joining ? "Checking" : live.enabled && live.entry ? (live.entry.etaMinutes ? `~ ${live.entry.etaMinutes} min` : "Not known yet") : formatWait(position);
 
   useEffect(() => {
     if (!ready || !notify || typeof Notification === "undefined") return;
     if (Notification.permission === "granted") new Notification("Nimbus", { body: `Your machine for ${title} is ready` });
   }, [ready, notify, title]);
+
+  const { start } = live;
+  const asked = useRef(false);
+  const startNow = status === "ready" && !!live.entry?.instant;
+  useEffect(() => {
+    if (!startNow) {
+      asked.current = false;
+      return;
+    }
+    // a machine isn't taken for a page nobody looks at: it starts once they are back
+    const go = () => {
+      if (document.hidden || asked.current) return;
+      asked.current = true;
+      void start();
+    };
+    go();
+    document.addEventListener("visibilitychange", go);
+    return () => document.removeEventListener("visibilitychange", go);
+  }, [startNow, start]);
+
+  const joinAgain = () => {
+    setFirstPosition(null);
+    setStaying(false);
+    live.joinAgain();
+  };
 
   const toggleNotify = () => {
     if (!notify && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
@@ -143,7 +173,7 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
               <p className="text-xs font-medium tracking-wider text-[#888] uppercase">{title}</p>
             )}
             <div className="flex items-center justify-between gap-3">
-              <h1 className="text-xl leading-5 text-white">{joining ? "Joining the queue" : ready ? "Your machine is ready" : "You’re in the queue"}</h1>
+              <h1 className="text-xl leading-5 text-white">{joining ? "Joining the queue" : launching ? "Launching your game" : ready ? "Your machine is ready" : missed ? "Your turn ran out" : gameBusy ? "Someone is playing this game" : "You’re in the queue"}</h1>
               <button
                 type="button"
                 onClick={toggleNotify}
@@ -158,8 +188,14 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
               </button>
             </div>
             <p className="text-sm text-[#888]">
-              {ready
+              {launching
+                ? `Getting ${title} ready for you. It opens here by itself.`
+                : ready
                 ? `Your cloud gaming machine for ${title} is set up and waiting.`
+                : missed
+                ? "A machine was free, but nobody was here to use it. Join the queue again to play."
+                : gameBusy
+                ? `You’ll get in as soon as the player before you closes ${title}. Stay here or leave the queue.`
                 : staying
                   ? "Hang tight, we’ll move you in as soon as a machine frees up."
                   : "We’re preparing a gaming machine for you. Stay here or leave the queue."}
@@ -167,14 +203,23 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <StatRow iconFile="trophy.png" label="Position" value={joining ? "Joining" : ready ? "You're up!" : `#${String(position).padStart(2, "0")}`} />
-            <StatRow iconFile="time.png" label="Estimated wait" value={ready ? "Now" : waitLabel} />
+            <StatRow iconFile="trophy.png" label="Position" value={joining ? "Joining" : ready ? "You're up!" : missed ? "–" : `#${String(position).padStart(2, "0")}`} />
+            <StatRow iconFile="time.png" label="Estimated wait" value={ready ? "Now" : missed ? "–" : waitLabel} />
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#333338]" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Queue progress">
               <div className="h-full rounded-full bg-[linear-gradient(90deg,#16A34A_0%,#4ADE80_100%)] transition-[width] duration-700 ease-snap" style={{ width: `${progress}%` }} />
             </div>
           </div>
 
-          {ready ? (
+          {launching ? (
+            <p className="flex h-8 items-center justify-center gap-2 rounded-md bg-brand/80 text-xs font-bold text-white">
+              <span className="size-2 animate-pulse rounded-full bg-white" />
+              Launching…
+            </p>
+          ) : missed ? (
+            <button type="button" onClick={joinAgain} className="flex h-8 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5">
+              Join the queue again
+            </button>
+          ) : ready ? (
             <button
               type="button"
               onClick={() => (live.enabled ? void live.start() : router.push(streamHref))}
@@ -191,7 +236,7 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
               className="flex h-8 items-center justify-center gap-2 rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-all duration-300 enabled:hover:-translate-y-0.5 enabled:hover:shadow-[0_0_60px_6px_rgba(22,163,74,0.45)] disabled:opacity-80"
             >
               {staying && <span className="size-2 animate-pulse rounded-full bg-white" />}
-              {staying ? "Waiting for your machine…" : "Stay in queue"}
+              {staying ? (gameBusy ? "Waiting for the game…" : "Waiting for your machine…") : "Stay in queue"}
             </button>
           )}
           <button
@@ -199,7 +244,7 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
             onClick={cancel}
             className="flex h-8 items-center justify-center rounded-md bg-[#ED0C0C] text-xs font-bold text-white shadow-[0_0_50px_2px_rgba(237,12,12,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_60px_6px_rgba(237,12,12,0.45)]"
           >
-            {ready ? "Not now" : "Cancel"}
+            {missed ? "Back to game" : ready && !launching ? "Not now" : "Cancel"}
           </button>
         </div>
       </section>

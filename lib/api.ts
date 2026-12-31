@@ -56,7 +56,12 @@ export type QueueEntry = {
   id: string;
   status: "waiting" | "ready" | "started" | "cancelled" | "expired";
   position: number;
-  etaMinutes: number;
+  /** null = nobody can say */
+  etaMinutes: number | null;
+  /** game_busy = someone else is playing this game; `position` then counts the players waiting for it */
+  waitReason?: "game_busy" | "no_machine" | null;
+  /** Performance: never waits for a game, and starts by itself */
+  instant?: boolean;
 };
 
 /** Does the player own the game? Asked before anything is started. */
