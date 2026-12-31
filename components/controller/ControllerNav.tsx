@@ -23,6 +23,7 @@ export function ControllerNav() {
   const owner = usePadOwner();
   const family = usePadInHands();
   const frame = useRef<HTMLDivElement>(null);
+  const hints = useRef<HTMLParagraphElement>(null);
   /** Where they were in a window, for when the one above it closes. */
   const were = useRef(new WeakMap<Element, HTMLElement>());
 
@@ -185,6 +186,8 @@ export function ControllerNav() {
       const box = frame.current;
       if (!box) return;
       const where = topWindow();
+      // in a window there is only "select" and "back": the rest belongs to the website behind it
+      hints.current?.toggleAttribute("data-short", where !== document.body);
       if (top && where !== top && !currentThing(where)) enter(where); // one has opened, or the one above it has closed
       top = where;
       const at = currentThing(where);
@@ -228,10 +231,10 @@ export function ControllerNav() {
       <style>{`:focus { outline: none !important }`}</style>
       <div ref={frame} aria-hidden data-pad-frame className="pointer-events-none fixed top-0 left-0 z-[99] opacity-0 shadow-[0_0_0_3px_#22C55E,0_0_24px_4px_rgba(34,197,94,0.45)]" />
       {prefs.hints && (
-        <p data-pad-hints className="pointer-events-none fixed right-3 bottom-3 z-[97] flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-x-4 gap-y-1.5 rounded-full bg-black/80 px-4 py-2 text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur-md">
+        <p ref={hints} data-pad-hints className="group pointer-events-none fixed right-3 bottom-3 z-[97] flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-x-4 gap-y-1.5 rounded-full bg-black/80 px-4 py-2 text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur-md">
           {hint("a", "Select")}
           {hint("b", "Back")}
-          <span className="hidden items-center gap-4 sm:flex">
+          <span className="hidden items-center gap-4 sm:flex sm:group-data-short:hidden">
             {hint("y", "Games")}
             <span className="flex items-center gap-1.5">
               <PadButton name="lb" family={family} />

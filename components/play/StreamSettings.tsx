@@ -11,7 +11,22 @@ const icon = (file: string) => `/dashboard-icons/${file}`;
 
 type Option = { value: string; label: string; hint?: string };
 
-function Select({ value, options, onChange, label, disabled }: { value: string; options: readonly Option[]; onChange: (v: string) => void; label: string; disabled: boolean }) {
+/** What can't be changed here is shown as a value, not as a menu that doesn't open. */
+function Fixed({ value, locked }: { value: string; locked: boolean }) {
+  return (
+    <span title={locked ? "Fixed on your plan" : undefined} className="flex h-[42px] w-full shrink-0 items-center justify-between gap-2 px-3.5 text-xs text-[#D0D0D0] sm:w-[148px]">
+      <span className="truncate">{value}</span>
+      {locked && (
+        <svg viewBox="0 0 16 16" className="size-3.5 shrink-0 text-[#888]" fill="none" stroke="currentColor" strokeWidth="1.5" aria-label="Fixed on your plan" role="img">
+          <rect x="3" y="7" width="10" height="7" rx="1.5" />
+          <path d="M5 7V5a3 3 0 0 1 6 0v2" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+function Select({ value, options, onChange, label }: { value: string; options: readonly Option[]; onChange: (v: string) => void; label: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value);
@@ -32,7 +47,6 @@ function Select({ value, options, onChange, label, disabled }: { value: string; 
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={label}
-        disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={`flex h-[42px] w-full disabled:opacity-50 items-center justify-between gap-2 rounded-[10px] bg-black/5 px-3.5 text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 transition-colors ${open ? "outline-brand" : "outline-white/80 hover:outline-brand/60"}`}
       >
@@ -67,7 +81,7 @@ function Select({ value, options, onChange, label, disabled }: { value: string; 
   );
 }
 
-type Row = { title: string; description: string; icon: string; value: string; options: Option[]; onChange: (v: string) => void };
+type Row = { title: string; description: string; icon: string; value: string; options: Option[]; onChange?: (v: string) => void };
 
 /** What this rig offers right now, not a fixed list: it depends on the plan and on the rig's display. */
 function useRows(picture: Picture, region: string, screenHz: number | null, onPick: (choice: Partial<PictureChoice>) => void): Row[] {
@@ -117,7 +131,7 @@ function useRows(picture: Picture, region: string, screenHz: number | null, onPi
         onPick({ bitrateKbps: Number(v) });
       },
     },
-    { title: "Server", description: "Where your rig runs. Choose another region when you start your next game.", icon: "set-server.png", value: region, options: [{ value: region, label: region }], onChange: () => {} },
+    { title: "Server", description: "Where your rig runs. Choose another region when you start your next game.", icon: "set-server.png", value: region, options: [{ value: region, label: region }] },
   ];
 }
 
@@ -151,7 +165,7 @@ export function StreamSettings({ picture, locked, region, screenHz, onPick, onCl
           <h2 id="stream-settings-title" className="text-base font-medium text-white">
             Stream settings
             <span role="status" className="ml-3 text-xs font-light text-[#888]">
-              {locked ? "Your plan plays at 1080P and 60 FPS. Performance lets you change this." : picture.changing.length > 0 ? "Changing…" : picture.fps ? "" : "Available once your rig is connected"}
+              {locked ? "Your plan plays at 1080P and 60 FPS." : picture.changing.length > 0 ? "Changing…" : picture.fps ? "" : "Available once your rig is connected"}
             </span>
           </h2>
           <button
@@ -166,6 +180,14 @@ export function StreamSettings({ picture, locked, region, screenHz, onPick, onCl
           </button>
         </div>
 
+        {locked && (
+          <p className="relative mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-brand/10 px-3.5 py-2.5 text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-brand/40">
+            With Performance you choose the resolution, frame rate and bitrate yourself.
+            <a href="/dashboard/subscription" target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline">
+              See Performance
+            </a>
+          </p>
+        )}
         <div className="relative z-10 flex flex-col gap-3">
           {rows.map((row, i) => (
             <div
@@ -183,7 +205,11 @@ export function StreamSettings({ picture, locked, region, screenHz, onPick, onCl
                   <p className="text-xs leading-5 font-light text-[#D0D0D0]">{row.description}</p>
                 </div>
               </div>
-              <Select label={row.title} value={row.value} options={row.options} onChange={row.onChange} disabled={locked || row.options.length < 2} />
+              {row.onChange && !locked && row.options.length > 1 ? (
+                <Select label={row.title} value={row.value} options={row.options} onChange={row.onChange} />
+              ) : (
+                <Fixed value={row.options.find((o) => o.value === row.value)?.label ?? "—"} locked={locked && !!row.onChange} />
+              )}
             </div>
           ))}
         </div>

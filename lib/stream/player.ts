@@ -151,6 +151,11 @@ export class StreamPlayer {
     this.link?.input?.release();
   }
 
+  /** The mouse goes to the game, as after a click into it. Browsers only allow that right after a click or a key. */
+  capture() {
+    this.link?.input?.requestPointerLock();
+  }
+
   close() {
     this.closed = true;
     clearTimeout(this.retry);

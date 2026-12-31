@@ -157,16 +157,22 @@ export function useRigStream({ sessionId, videoRef, keepKey, lockMouse, onNotice
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, !launch, settled, load]);
 
-  // the picture can stop before the API has said why: ask until it does
+  // the picture can stop before the API has said why: ask right away, and until it does
   const stopped = view.phase === "ended" || view.phase === "failed";
   useEffect(() => {
     if (!live || !stopped || over) return;
-    let left = 6;
-    const timer = setInterval(() => {
-      if (left-- <= 0) return clearInterval(timer);
-      void load().catch(() => {});
-    }, 1200);
-    return () => clearInterval(timer);
+    let left = 14;
+    let timer: ReturnType<typeof setTimeout>;
+    let stop = false;
+    const ask = async () => {
+      await load().catch(() => {});
+      if (!stop && --left > 0) timer = setTimeout(ask, 500);
+    };
+    timer = setTimeout(ask, 0);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
   }, [live, stopped, over, load]);
 
   // one game per session: say so when another one was stopped
@@ -186,6 +192,7 @@ export function useRigStream({ sessionId, videoRef, keepKey, lockMouse, onNotice
   const answerOffer = useCallback((yes: boolean) => player.current?.answerOffer(yes), []);
   const playSound = useCallback(() => void player.current?.playSound(), []);
   const release = useCallback(() => player.current?.release(), []);
+  const capture = useCallback(() => player.current?.capture(), []);
   const hand = useMemo<Hand>(() => ({ point: (x, y) => player.current?.hand.point(x, y), press: (down) => player.current?.hand.press(down), wheel: (by) => player.current?.hand.wheel(by), tap: (code, shift) => player.current?.hand.tap(code, shift) }), []);
 
   const end = useCallback(async () => {
@@ -198,5 +205,5 @@ export function useRigStream({ sessionId, videoRef, keepKey, lockMouse, onNotice
   const status: RigStatus = !live ? "demo" : finished ? phases[view.phase] : session?.status === "failed" ? "failed" : session?.status === "ended" ? "ended" : up ? phases[view.phase] : "booting";
   const detail = session?.status === "failed" ? (session.failReason ?? "The rig failed to start") : view.message;
 
-  return { live, session, launch, status, detail, view, setPicture, answerOffer, playSound, release, hand, relaunch, end };
+  return { live, session, launch, status, detail, view, setPicture, answerOffer, playSound, release, capture, hand, relaunch, end };
 }

@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { Keyboard } from "../controller/Keyboard";
 import { Icon } from "../ui";
 import { clock, hm, useUsage } from "../useUsage";
-import { connectedPads, padFamily } from "@/lib/controller/pad";
 import type { Typed } from "@/lib/controller/keyboard";
 import { markOf } from "@/lib/controller/marks";
 import { usePadInHands, type PadOwner } from "@/lib/controller/owner";
@@ -146,7 +145,8 @@ function saveFrame(video: HTMLVideoElement, name: string) {
 export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, over = false, store: picked, onLeave, onAgain }: StreamScreenProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const router = useRouter();
-  const [overlay, setOverlay] = useState(true);
+  /** The menu over the game. Either it is open and has mouse, keys and controller, or the game has them: never both. */
+  const [overlay, setOverlay] = useState(!sessionId);
   const [statsOpen, setStatsOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -181,7 +181,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   }, [toast]);
 
   const keepKey = (e: KeyboardEvent) => {
-    if (settingsOpen || loading.current || (e.ctrlKey && e.key.toLowerCase() === "i")) return true;
+    if (settingsOpen || loading.current || (overlay && proper.current) || (e.ctrlKey && e.key.toLowerCase() === "i")) return true;
     // a focused button gets its own keys; clicking the picture gives them back to the game
     const focused = document.activeElement;
     if (focused && focused !== document.body && focused !== videoRef.current) return true;
@@ -191,6 +191,12 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   const lockMouse = () => proper.current;
   const rig = useRigStream({ sessionId, videoRef, keepKey, lockMouse, onNotice: showToast });
   const { captured, stats, picture, soundBlocked, game, room } = rig.view;
+  // a click into the game closes the menu; a mouse that comes back (Esc, another window) opens it
+  const [had, setHad] = useState(captured);
+  if (captured !== had) {
+    setHad(captured);
+    setOverlay(!captured);
+  }
   const screenHz = useScreenHz();
   const playing = rig.status === "streaming";
   const usage = useUsage();
@@ -282,10 +288,11 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   const duration = rig.launch?.free ? "Not counting yet" : mine && usage ? clock(usage.liveElapsed) : "—";
   const hoursLeft = mine && usage ? (isTrial ? `${clock(usage.liveRemaining)} trial left` : `${hm(usage.liveRemaining)} left this month`) : "—";
 
-  const { release, answerOffer } = rig;
+  const { release, capture, playSound, answerOffer } = rig;
   // whose turn it is with the controller: the store's window (as its mouse), the game, or the buttons of this page
   const phase = small ? "store" : launching ? "launch" : "game";
-  const padMenu = padMenuIn === phase;
+  const menuOpen = phase === "game" && overlay;
+  const padMenu = menuOpen || (phase !== "game" && padMenuIn === phase);
   const storeAsks = small && shows && !over_ && !failed && (signingIn || !!launch?.asks || whole);
   // whoever signs in with a controller has no keyboard at hand: it comes by itself once, and stays until they close it
   // only where a name and a password are typed: a store's own sign-in, or the second one a game goes on to
@@ -296,15 +303,21 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   }
   const keys = typesHere && !padMenu && typing;
   const padFor: PadOwner = keys ? "keys" : padMenu || settingsOpen || card ? (storeAsks && !padMenu && !settingsOpen ? "store" : "web") : storeAsks ? "store" : playing && phase === "game" && !over_ ? "game" : "web";
-  const openPadMenu = useCallback(
+  const openMenu = useCallback(
     (open: boolean) => {
-      setPadMenuIn(open ? phase : null);
-      if (phase !== "game") return;
+      if (phase !== "game") return setPadMenuIn(open ? phase : null);
       if (open) release();
+      else videoRef.current?.focus({ preventScroll: true });
       setOverlay(open);
     },
     [phase, release],
   );
+  /** Out of the menu, with the mouse in the game again. */
+  const playOn = useCallback(() => {
+    openMenu(false);
+    playSound();
+    capture();
+  }, [openMenu, playSound, capture]);
   const openKeys = useCallback(() => typesHere && setTyping(true), [typesHere]);
   const { hand } = rig;
   // Epic opens without a cursor in its field: what is typed then goes nowhere. So the first click is done for them
@@ -329,7 +342,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
     }),
     [hand],
   );
-  useControllerInStream({ mode: padFor, view, hand: padHand, menu: padMenu, onMenu: openPadMenu, onKeys: openKeys });
+  useControllerInStream({ mode: padFor, view, hand: padHand, menu: padMenu, onMenu: openMenu, onKeys: openKeys });
   /** Straight into the store's own field on the machine, key by key like a real keyboard. Nothing of it stays here. */
   const typeThere = useCallback(
     (t: Typed) => {
@@ -343,13 +356,13 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
     },
     [hand],
   );
-  const told = useRef(false);
+  const told = useRef({ mouse: false, pad: false });
   useEffect(() => {
-    const [pad] = connectedPads();
-    if (padFor !== "game" || told.current || !pad) return;
-    told.current = true;
-    showToast(`Hold ${{ xbox: "View and Menu", playstation: "Create and Options", nintendo: "− and +" }[padFamily(pad.id)]} on your controller for the session menu`);
-  }, [padFor, showToast]);
+    const by = captured ? "mouse" : inHands ? "pad" : null;
+    if (padFor !== "game" || !by || told.current[by]) return;
+    told.current[by] = true;
+    showToast(by === "mouse" ? "Press Ctrl+I for the session menu" : `Hold ${{ xbox: "View and Menu", playstation: "Create and Options", nintendo: "− and +" }[inHands!]} on your controller for the session menu`);
+  }, [padFor, captured, inHands, showToast]);
   const answer = (yes: boolean) => {
     answerOffer(yes);
     videoRef.current?.focus();
@@ -358,10 +371,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
     release();
     setSettingsOpen(true);
   };
-  const closeSettings = useCallback(() => {
-    setSettingsOpen(false);
-    videoRef.current?.focus();
-  }, []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -374,7 +384,6 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       // a controller's button isn't a click for browsers
       showToast(navigator.userActivation?.isActive === false ? "Browsers only open full screen after a click or a key press" : "This browser doesn't allow full screen here");
     }
-    videoRef.current?.focus();
   }, [showToast]);
 
   useEffect(() => {
@@ -383,11 +392,13 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       if (!document.fullscreenElement) escForGame.current = false;
     };
     const onKey = (e: KeyboardEvent) => {
+      // whatever lies over the menu closes first
+      if (e.key === "Escape" && menuOpen && playing && !settingsOpen) return openMenu(false);
       if (!e.ctrlKey || e.shiftKey || e.key.toLowerCase() !== "i") return;
       e.preventDefault();
-      // the overlay is only useful with a mouse pointer
-      if (!overlay) release();
-      setOverlay(!overlay);
+      if (e.repeat || phase !== "game" || settingsOpen) return;
+      if (menuOpen) playOn();
+      else openMenu(true);
     };
     document.addEventListener("fullscreenchange", onChange);
     window.addEventListener("keydown", onKey);
@@ -395,11 +406,10 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       document.removeEventListener("fullscreenchange", onChange);
       window.removeEventListener("keydown", onKey);
     };
-  }, [overlay, release]);
+  }, [menuOpen, playing, settingsOpen, phase, openMenu, playOn]);
 
   const screenshot = useCallback(() => {
     const video = videoRef.current;
-    video?.focus();
     if (!video?.videoWidth) return showToast("There's no picture to save yet");
     saveFrame(video, title);
     setFlash(true);
@@ -531,10 +541,11 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
           </div>
         </div>
       )}
-      <div className={`pointer-events-none absolute inset-0 bg-black/35 transition-opacity duration-500 ${overlay && !captured && !small && !launching ? "opacity-100" : "opacity-0"}`} />
+      {/* while the menu is open the game gets nothing: a click next to the buttons goes back to it */}
+      <div aria-hidden onClick={playOn} className={`absolute inset-0 bg-black/35 transition-opacity duration-300 ${menuOpen ? "opacity-100" : "pointer-events-none opacity-0"}`} />
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-white transition-opacity duration-300 ${flash ? "opacity-70" : "opacity-0"}`} />
 
-      <div className={`transition-opacity duration-500 ${small || launching ? "hidden" : overlay ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+      <div inert={!menuOpen} className={`transition-opacity duration-300 ${small || launching ? "hidden" : overlay ? "opacity-100" : "pointer-events-none opacity-0"}`}>
         <header className="absolute inset-x-0 top-0 flex h-[60px] items-center justify-between gap-3 bg-[linear-gradient(90deg,rgba(0,0,0,0.8)_0%,rgba(14,14,14,0.8)_100%)] px-4 backdrop-blur-sm sm:px-[21px] animate-[fade-in_500ms_ease-out_both]">
           <Link
             href={exitHref}
@@ -571,10 +582,14 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
             <button
               type="button"
               onClick={() => setStatsOpen((s) => !s)}
-              aria-label="Toggle performance panel"
-              className="flex size-[34px] items-center justify-center rounded-full bg-white/10 text-[#888] outline outline-1 -outline-offset-1 outline-[rgba(64,64,64,0.5)] backdrop-blur transition-all duration-500 hover:rotate-90 hover:text-white"
+              aria-label={statsOpen ? "Hide the stream's numbers" : "Show the stream's numbers"}
+              title={statsOpen ? "Hide the stream's numbers" : "Show the stream's numbers"}
+              aria-pressed={statsOpen}
+              className={`flex size-[34px] items-center justify-center rounded-full bg-white/10 outline outline-1 -outline-offset-1 outline-[rgba(64,64,64,0.5)] backdrop-blur transition-colors duration-300 hover:text-white ${statsOpen ? "text-brand" : "text-[#888]"}`}
             >
-              <Icon name={icon("settings.png")} className="size-[18px]" />
+              <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+                <path d="M3 13V8.5M8 13V3M13 13V6" />
+              </svg>
             </button>
           </div>
         </header>
@@ -650,20 +665,21 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
           </aside>
         )}
 
-        <div className={`absolute right-4 bottom-[86px] w-[266px] animate-[fade-in_500ms_ease-out_300ms_both] p-3 sm:right-[21px] sm:bottom-[31px] ${panel}`}>
-          <p className="text-xs font-medium">
-            <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-display">Ctrl+I</kbd>
-          </p>
-          <p className="mt-1.5 text-xs text-[#D0D0D0]">{captured ? "Press to free your mouse or hide the overlay" : "Press to show or hide the overlay"}</p>
-        </div>
+        {/* with a controller in their hands the bar with its buttons is here instead */}
+        {playing && !inHands && (
+          <button type="button" tabIndex={-1} onClick={playOn} className={`absolute right-4 bottom-[86px] w-[266px] animate-[fade-in_500ms_ease-out_300ms_both] p-3 text-left sm:right-[21px] sm:bottom-[31px] ${panel}`}>
+            <span className="block text-xs font-medium">Back to the game</span>
+            <span className="mt-1.5 block text-xs text-[#D0D0D0]">
+              Click the picture or press <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-display">Ctrl+I</kbd>
+            </span>
+          </button>
+        )}
 
         <nav className="absolute bottom-[31px] left-1/2 flex h-[46px] w-[min(510px,calc(100%-32px))] -translate-x-1/2 animate-[fade-in_500ms_ease-out_150ms_both] items-center justify-between overflow-hidden rounded-md bg-white/[0.03] px-3.5 outline outline-1 -outline-offset-1 outline-white/10 backdrop-blur-md">
           <span aria-hidden className="pointer-events-none absolute -left-5 top-3 h-[182px] w-[472px] rounded-full bg-brand/20 blur-[100px]" />
           <Tool label={fullscreen ? "Exit Full Screen" : "Full Screen"} file="frame.png" onClick={toggleFullscreen} active={fullscreen} first />
           <span aria-hidden className="h-6 w-px bg-white/30" />
           <Tool label="Screenshots" file="camera.png" onClick={screenshot} active={false} />
-          <span aria-hidden className="h-6 w-px bg-white/30" />
-          <Tool label="Microphone" file="microphone.png" onClick={() => showToast("Voice chat isn't available yet")} active={false} />
           <span aria-hidden className="h-6 w-px bg-white/30" />
           <Tool label="Settings" file="settings.png" onClick={openSettings} active={settingsOpen} />
           {rig.live && (
@@ -675,7 +691,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
         </nav>
       </div>
 
-      {playing && !small && visible && (game || rig.launch) && <GameWait title={title} game={game} launch={rig.launch} onRetry={rig.relaunch} small={captured || !overlay} />}
+      {playing && !small && visible && (game || rig.launch) && <GameWait title={title} game={game} launch={rig.launch} onRetry={rig.relaunch} small={!menuOpen} />}
 
       {playing && !overlay && !launching && statsOpen && stats && (
         <p className="pointer-events-none absolute top-3 right-4 z-10 rounded bg-black/60 px-2 py-1 font-mono text-[11px] text-white tabular-nums">
@@ -683,7 +699,15 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
         </p>
       )}
 
-      {playing && !captured && !settingsOpen && !small && !launching && (
+      {playing && !captured && !menuOpen && !small && !launching && !over_ && (
+        <button type="button" tabIndex={-1} onClick={() => openMenu(true)} className={`absolute top-3 left-1/2 z-10 flex h-8 -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-3.5 text-xs text-white outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur transition-colors hover:bg-black/80 hover:text-brand ${inHands ? "hidden" : ""}`}>
+          Menu
+          <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-display text-[10px] pointer-coarse:hidden">Ctrl+I</kbd>
+        </button>
+      )}
+
+      {/* a controller plays without a click; only the sound may need one */}
+      {playing && !captured && !menuOpen && !small && !launching && (soundBlocked || !inHands) && (
         <p className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-black/70 px-4 py-2 text-xs outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur">
           {soundBlocked ? "Click to play with sound" : "Click to play with mouse and keyboard"}
         </p>
