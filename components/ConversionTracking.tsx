@@ -2,13 +2,15 @@
 
 import { useUser } from "@clerk/nextjs";
 import { useEffect } from "react";
-import { trackConversion } from "@/lib/conversions";
+import { sendWaiting, trackConversion } from "@/lib/conversions";
 
 const NEW_ACCOUNT_MS = 30 * 60_000;
 
 /** Site-wide Meta events: CompleteRegistration once per new account, and Contact for every email or phone link. */
 export function ConversionTracking() {
   const { user } = useUser();
+
+  useEffect(sendWaiting, []);
 
   useEffect(() => {
     if (!user?.createdAt || Date.now() - user.createdAt.getTime() > NEW_ACCOUNT_MS) return;

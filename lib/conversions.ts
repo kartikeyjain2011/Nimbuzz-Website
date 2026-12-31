@@ -1,4 +1,5 @@
 import { planById, plans, type PlanId } from "./plans";
+import { zoneOf } from "./security";
 
 declare global {
   interface Window {
@@ -39,14 +40,48 @@ async function userData(customer: Customer) {
  */
 type ConversionEvent = "view_item" | "search" | "add_to_cart" | "begin_checkout" | "add_payment_info" | "purchase" | "sign_up" | "Contact";
 
+/** The app part has no analytics (lib/security.ts). What the team has to know from there waits for the next page of the website. */
+const WAITING = "nimbus:conversions";
+const WAIT_MS = 7 * 86_400_000;
+const worthWaiting: ConversionEvent[] = ["begin_checkout", "add_payment_info", "purchase", "sign_up"];
+type Waiting = { event: ConversionEvent; params: Record<string, unknown>; at: number };
+
+function waiting(): Waiting[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(WAITING) ?? "[]");
+    return Array.isArray(list) ? list.filter((w: Waiting) => Date.now() - w.at < WAIT_MS) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function sendWaiting() {
+  if (typeof window.gtag !== "function") return;
+  const list = waiting();
+  try {
+    localStorage.removeItem(WAITING);
+  } catch {
+    return;
+  }
+  for (const { event, params } of list) window.gtag("event", event, params);
+}
+
 /**
  * Pushes a GA4-style event that GTM-KCTLKLVS sends to both the Meta Pixel and the server container,
  * which forwards it to the Conversions API with the same event ID for deduplication.
  */
 export async function trackConversion(event: ConversionEvent, params: Record<string, unknown>, customer?: Customer | null) {
-  if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+  if (typeof window === "undefined") return;
+  const here = typeof window.gtag === "function";
+  if (!here && !(zoneOf(window.location.pathname) === "app" && worthWaiting.includes(event))) return;
   const user_data = customer ? await userData(customer).catch(() => undefined) : undefined;
-  window.gtag("event", event, { ...params, ...(user_data && Object.keys(user_data).length > 0 && { user_data }) });
+  const all = { ...params, ...(user_data && Object.keys(user_data).length > 0 && { user_data }) };
+  if (here) return window.gtag?.("event", event, all);
+  try {
+    localStorage.setItem(WAITING, JSON.stringify([...waiting(), { event, params: all, at: Date.now() }].slice(-20)));
+  } catch {
+    // private windows may refuse: then it isn't counted
+  }
 }
 
 const planItem = (plan: PlanId, price: number) => {

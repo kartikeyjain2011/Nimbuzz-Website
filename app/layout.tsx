@@ -7,7 +7,9 @@ import { RawgArtProvider } from "@/components/RawgArt";
 import { clerkAppearance } from "@/lib/clerkAppearance";
 import { getCatalog } from "@/lib/gameCatalog.server";
 import { getArtwork } from "@/lib/rawgArt.server";
+import { Zones } from "@/components/Zones";
 import { IBM_Plex_Mono, Inter, Inter_Tight, Space_Grotesk } from "next/font/google";
+import { headers } from "next/headers";
 import Script from "next/script";
 import "./globals.css";
 
@@ -53,7 +55,10 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [{ made, feed }, library] = await Promise.all([getArtwork(), getCatalog()]);
+  const [{ made, feed }, library, asked] = await Promise.all([getArtwork(), getCatalog(), headers()]);
+  // analytics only on the public website, never where someone signs in or plays (lib/security.ts)
+  const zone = asked.get("x-zone") === "site" ? "site" : "app";
+  const site = zone === "site";
   return (
     <html
       lang="en"
@@ -61,7 +66,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         {/* In the HTML rather than next/script: waiting for the app to load delayed the pixels by seconds, and Meta reported "pixel wasn't detected". */}
-        {GTM_IDS.length > 0 && (
+        {site && GTM_IDS.length > 0 && (
           // eslint-disable-next-line @next/next/next-script-for-ga -- Both containers need one shared startup event before hydration.
           <script
             id="gtm-init"
@@ -82,14 +87,14 @@ document.currentScript.dataset.gtmIds.split(',').forEach(function(id) {
         )}
       </head>
       <body className="min-h-full bg-black font-display text-white">
-        {GTM_IDS.length > 0 && (
+        {site && GTM_IDS.length > 0 && (
           <noscript>
             {GTM_IDS.map((id) => (
               <iframe key={id} src={`https://www.googletagmanager.com/ns.html?id=${id}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" />
             ))}
           </noscript>
         )}
-        {CLARITY_ID && (
+        {site && CLARITY_ID && (
           <Script id="ms-clarity" strategy="afterInteractive">
             {`(function(c,l,a,r,i,t,y){
 c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -98,7 +103,8 @@ y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
 })(window, document, "clarity", "script", ${JSON.stringify(CLARITY_ID)});`}
           </Script>
         )}
-        <ClerkProvider appearance={clerkAppearance}>
+        <Zones zone={zone} />
+        <ClerkProvider appearance={clerkAppearance} nonce={asked.get("x-nonce") ?? undefined}>
           <ConversionTracking />
           <RawgArtProvider made={made} feed={feed} games={library.games}>
             <GamesProvider {...library}>{children}</GamesProvider>
