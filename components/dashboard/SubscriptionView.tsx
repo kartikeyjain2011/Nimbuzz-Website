@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { dashIcon } from "@/lib/dashboard";
-import { planById, plans, tier, type PlanId } from "@/lib/plans";
+import { ADMIN_SUBSCRIPTION, planById, plans, tier, type PlanId } from "@/lib/plans";
 import { PlanGames } from "../plans/PlanGames";
 import { FoundingBanner, PlanPrice } from "../plans/PlanPrice";
 import { useSubscription } from "../useSubscription";
@@ -60,7 +60,7 @@ function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
             <p className="text-base font-bold text-white">
               {planById(s.plan).name} plan <span className="ml-1 rounded bg-brand/15 px-1.5 py-0.5 text-[10px] font-medium text-brand uppercase">Active</span>
             </p>
-            <p className="text-xs text-[#9AA29C]">Valid until {end ?? "one year from purchase"} · one-time purchase, nothing renews or is charged again.</p>
+            <p className="text-xs text-[#9AA29C]">{sub === ADMIN_SUBSCRIPTION ? "Admin access: every page and game is open, nothing was bought or charged." : `Valid until ${end ?? "one year from purchase"} · one-time purchase, nothing renews or is charged again.`}</p>
           </div>
         </div>
         <Invoices />

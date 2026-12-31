@@ -1,6 +1,7 @@
 import "server-only";
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { isAdmin } from "./admin.server";
 import { waitingForApproval, type GateMeta } from "./planGate";
 import { getApiGame } from "./gameCatalog.server";
 import { canPlay, requiredPlan, tier, type Subscription } from "./plans";
@@ -24,6 +25,7 @@ export async function requirePlayAccess(slug: string, title: string, opts: { tri
     return;
   }
 
+  if (isAdmin(user?.id)) return;
   const sub = meta?.subscription as Subscription | undefined;
   if (!canPlay(sub, slug, needs)) redirect(`/dashboard/subscription?plan=${needs}&game=${encodeURIComponent(title)}`);
   if (waitingForApproval(meta)) redirect("/waitlist");

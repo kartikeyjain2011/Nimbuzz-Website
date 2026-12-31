@@ -91,6 +91,9 @@ export const activePlan = (sub?: Subscription | null): PlanId | null => {
   return null;
 };
 
+/** What an admin account without a plan of its own plays with. Never stored or charged. */
+export const ADMIN_SUBSCRIPTION: Subscription = { subscriptionId: "order_admin", plan: "performance", months: 12, status: "active", cancelAtEnd: true };
+
 export const canPlay = (sub: Subscription | null | undefined, slug: string, needs: PlanId = requiredPlan(slug)) => {
   const plan = activePlan(sub);
   return plan !== null && tier(plan) >= tier(needs);

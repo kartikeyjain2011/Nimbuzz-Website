@@ -21,9 +21,9 @@ export const waitingForApproval = (meta: GateMeta) => waitlistGate && meta?.wait
 /** Where a signed-in user lands after paying (or when they already have a plan). */
 export const homeFor = (meta: GateMeta) => (waitingForApproval(meta) ? "/waitlist" : "/dashboard");
 
-/** Where a user should go instead of `pathname`, or null if they may stay. */
-export function gateRedirect(pathname: string, meta: GateMeta): string | null {
-  if (!pathname.startsWith("/dashboard")) return null;
+/** Where a user should go instead of `pathname`, or null if they may stay. Admins may see everything. */
+export function gateRedirect(pathname: string, meta: GateMeta, admin = false): string | null {
+  if (admin || !pathname.startsWith("/dashboard")) return null;
   const paid = !!activePlan(meta?.subscription);
   if (paid && waitingForApproval(meta)) return "/waitlist"; // the whole dashboard is closed until approval
   if (!needsPlan(pathname)) return null;

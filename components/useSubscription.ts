@@ -3,7 +3,8 @@
 import { useUser } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
 import { orderParams, trackConversion } from "@/lib/conversions";
-import { activePlan, BILLING_MONTHS, planById, type PlanId, type Subscription } from "@/lib/plans";
+import { activePlan, ADMIN_SUBSCRIPTION, BILLING_MONTHS, planById, tier, type PlanId, type Subscription } from "@/lib/plans";
+import { useAdminAccess } from "./dashboard/AdminAccess";
 
 /** Razorpay checkout success: one-time purchases carry razorpay_order_id. */
 export type RazorpayResponse = { razorpay_payment_id: string; razorpay_order_id?: string; razorpay_subscription_id?: string; razorpay_signature: string };
@@ -44,7 +45,10 @@ export async function post<T>(url: string, body?: unknown): Promise<T> {
 
 export function useSubscription() {
   const { user, isLoaded } = useUser();
-  const subscription = (user?.publicMetadata.subscription as Subscription | undefined) ?? null;
+  const admin = useAdminAccess();
+  const bought = (user?.publicMetadata.subscription as Subscription | undefined) ?? null;
+  const boughtPlan = activePlan(bought);
+  const subscription = admin && !(boughtPlan && tier(boughtPlan) >= tier("performance")) ? ADMIN_SUBSCRIPTION : bought;
   const plan = activePlan(subscription);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +59,7 @@ export function useSubscription() {
   }, [user]);
 
   useEffect(() => {
-    if (subscription) void refresh();
+    if (bought) void refresh();
     // sync once per mount so renewals/expiry from Razorpay show up
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);

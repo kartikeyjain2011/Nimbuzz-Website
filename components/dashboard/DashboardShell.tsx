@@ -4,6 +4,7 @@ import { useUser } from "@clerk/nextjs";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { gateRedirect } from "@/lib/planGate";
+import { useAdminAccess } from "./AdminAccess";
 import { LaunchProvider } from "./Launcher";
 import { LibraryProvider } from "./Library";
 import { RightPanel } from "./RightPanel";
@@ -19,7 +20,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoaded } = useUser();
-  const redirectTo = isLoaded ? gateRedirect(pathname, user?.publicMetadata as Parameters<typeof gateRedirect>[1]) : null;
+  const admin = useAdminAccess();
+  const redirectTo = isLoaded ? gateRedirect(pathname, user?.publicMetadata as Parameters<typeof gateRedirect>[1], admin) : null;
   const locked = redirectTo !== null;
 
   useEffect(() => {

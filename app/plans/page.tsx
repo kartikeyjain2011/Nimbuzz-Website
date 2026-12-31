@@ -2,6 +2,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PlansView } from "@/components/plans/PlansView";
+import { isAdmin } from "@/lib/admin.server";
 import { homeFor, waitlistGate, type GateMeta } from "@/lib/planGate";
 import { activePlan, isPlanId, type Subscription } from "@/lib/plans";
 
@@ -16,6 +17,7 @@ type Props = { searchParams: Promise<{ plan?: string }> };
 export default async function PlansPage({ searchParams }: Props) {
   const user = await currentUser();
   if (!user) redirect("/sign-in");
+  if (isAdmin(user.id)) redirect("/dashboard");
   const meta = user.publicMetadata as GateMeta;
   if (activePlan(meta?.subscription as Subscription | undefined)) redirect(homeFor(meta));
   const { plan } = await searchParams;

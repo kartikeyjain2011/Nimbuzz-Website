@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { AdminAccessProvider } from "@/components/dashboard/AdminAccess";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { isAdmin } from "@/lib/admin.server";
 import { gateRedirect, type GateMeta } from "@/lib/planGate";
 
 export const metadata: Metadata = {
@@ -14,7 +16,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // first load / refresh; client-side navigation is gated in DashboardShell
   const pathname = (await headers()).get("x-pathname") ?? "/dashboard";
   const user = await currentUser();
-  const to = gateRedirect(pathname, user?.publicMetadata as GateMeta);
+  const admin = isAdmin(user?.id);
+  const to = gateRedirect(pathname, user?.publicMetadata as GateMeta, admin);
   if (to) redirect(to);
-  return <DashboardShell>{children}</DashboardShell>;
+  return (
+    <AdminAccessProvider admin={admin}>
+      <DashboardShell>{children}</DashboardShell>
+    </AdminAccessProvider>
+  );
 }
