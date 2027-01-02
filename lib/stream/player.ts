@@ -1,3 +1,4 @@
+import { inWordsOf, reachedByRelay } from "./compat";
 import { AdaptivePicture, initialPicture, type LivePicture } from "./adaptivePicture";
 import { DeviceLoad, lightKbps, smaller } from "./deviceLoad";
 import { InputCapture } from "./input";
@@ -235,6 +236,7 @@ class Link {
   input: InputCapture | null = null;
 
   private readonly pc: RTCPeerConnection;
+  private readonly relayed: boolean;
   private readonly signaling: Signaling;
   private readonly media = new MediaStream();
   private readonly control: RTCDataChannel;
@@ -259,6 +261,7 @@ class Link {
   ) {
     const pc = new RTCPeerConnection({ iceServers: stream.iceServers ?? STUN, iceTransportPolicy: stream.iceTransportPolicy ?? "all", bundlePolicy: "max-bundle" });
     this.pc = pc;
+    this.relayed = stream.iceTransportPolicy === "relay";
     this.timeout = setTimeout(() => on.lost("Your rig is running but isn't sending video yet"), ANSWER_MS);
 
     this.signaling = createSignaling(
@@ -354,17 +357,19 @@ class Link {
 
   private async answer(sdp: string) {
     try {
-      await this.pc.setRemoteDescription({ type: "offer", sdp });
+      const words = inWordsOf(sdp, received());
+      await this.pc.setRemoteDescription({ type: "offer", sdp: words.offer });
       for (const c of this.early.splice(0)) this.addCandidate(c);
       const answer = withStereo((await this.pc.createAnswer()).sdp ?? "");
       await this.pc.setLocalDescription({ type: "answer", sdp: answer });
-      this.signaling.answer(answer);
+      this.signaling.answer(words.answer(answer));
     } catch (e) {
       if (this.pc.signalingState !== "closed") this.on.over("failed", `This browser couldn't open the stream (${(e as Error).message})`);
     }
   }
 
   private addCandidate(c: RTCIceCandidateInit | null) {
+    if (this.relayed && !reachedByRelay(c?.candidate ?? "")) return;
     // candidates can arrive before the offer has been applied
     if (!this.pc.remoteDescription) this.early.push(c);
     else void this.pc.addIceCandidate(c ?? { candidate: "" }).catch(() => {});
