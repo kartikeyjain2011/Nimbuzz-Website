@@ -1,14 +1,17 @@
 "use client";
 
 import { SignOutButton, useUser } from "@clerk/nextjs";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { planListParams, planParams, trackConversion } from "@/lib/conversions";
-import { waitlistGate } from "@/lib/planGate";
+import { homeFor, type GateMeta } from "@/lib/planGate";
 import { inr, planById, plans, type PlanId } from "@/lib/plans";
+import { zoneOf } from "@/lib/security";
 import { dashIcon } from "@/lib/dashboard";
 import { usePricing } from "../usePricing";
 import { useSubscription } from "../useSubscription";
+import { Invoices } from "./Invoices";
 import { PlanGames } from "./PlanGames";
 import { FoundingBanner, PlanPrice, TrialTeaser } from "./PlanPrice";
 import { Highlight, Icon, NimbusMark } from "../ui";
@@ -29,18 +32,33 @@ export function SelectedBadge() {
 
 export const planCardClass = (picked: boolean) => `${cardBase} ${picked ? cardPicked : cardIdle}`;
 
+type Props = {
+  initialPlan?: PlanId;
+  /** the game they came for needs a plan */
+  reason?: string;
+  /** the plan they had, and the day it ran out */
+  ended?: { plan: string; on: string };
+  /** paying reserves a place on the waitlist; false for someone who has been let in before */
+  waits: boolean;
+};
+
 /** Post-sign-in plan picker. The dashboard opens only once Razorpay has actually charged the plan. */
-export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: PlanId; next?: string }) {
+export function PlansView({ initialPlan, reason, ended, waits }: Props) {
   const s = useSubscription();
   const router = useRouter();
   const pricing = usePricing();
   const { user } = useUser();
   const [selected, setSelected] = useState<PlanId>(initialPlan ?? "performance");
   const paid = s.plan !== null;
+  const home = homeFor(user?.publicMetadata as GateMeta);
+  const opens = waits ? "waitlist spot" : "dashboard";
 
   useEffect(() => {
-    if (paid) router.replace(next);
-  }, [paid, next, router]);
+    if (!paid) return;
+    // the dashboard never shares a page with the public website (components/Zones.tsx)
+    if (zoneOf(home) === "site") router.replace(home);
+    else window.location.replace(home);
+  }, [paid, home, router]);
 
   useEffect(() => {
     void trackConversion("view_item", planListParams((id) => pricing.price(id).total), user);
@@ -72,27 +90,36 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
           <NimbusMark className="h-8 w-12" />
           <span className="text-lg font-bold tracking-[0.35em] text-white">NIMBUS</span>
         </span>
-        <SignOutButton redirectUrl="/">
-          <button type="button" className="text-sm text-[#888] hover:text-white">
-            Sign out
-          </button>
-        </SignOutButton>
+        <div className="flex items-center gap-5 text-sm text-[#888]">
+          <Link href="/account" className="hover:text-white">
+            Account
+          </Link>
+          <SignOutButton redirectUrl="/">
+            <button type="button" className="hover:text-white">
+              Sign out
+            </button>
+          </SignOutButton>
+        </div>
       </header>
 
       <div className="mx-auto flex max-w-[680px] flex-col items-center gap-4 text-center">
-        <p className="text-sm tracking-[0.3em] text-brand uppercase">Step 2 of 2</p>
+        <p className="text-sm tracking-[0.3em] text-brand uppercase">{ended ? "Welcome back" : "Step 2 of 2"}</p>
         <h1 className="text-4xl leading-tight font-medium text-white md:text-6xl">
           Choose your <Highlight>plan.</Highlight>
         </h1>
-        <p className="text-lg text-dim">One-time payment for a full year — no subscription, nothing renews.</p>
+        <p className="text-lg text-dim">{ended && `Your ${ended.plan} plan ended on ${ended.on}. `}One-time payment for a full year — no subscription, nothing renews.</p>
       </div>
+
+      {reason && !paid && (
+        <p className="mx-auto max-w-[680px] rounded-md bg-brand/10 px-4 py-3 text-center text-sm text-[#d0d0d0] outline outline-1 -outline-offset-1 outline-brand/40">{reason} Pick a plan to start playing.</p>
+      )}
 
       {(s.error || settling) && (
         <p
           role="alert"
           className={`mx-auto max-w-[680px] rounded-md px-4 py-3 text-center text-sm outline outline-1 -outline-offset-1 ${settling && !s.error ? "bg-brand/10 text-[#9be3b4] outline-brand/40" : "bg-[#ED0C0C]/10 text-[#ff8a8a] outline-[#ED0C0C]/40"}`}
         >
-          {s.error ?? `Your bank is still confirming the payment. This page will open your ${waitlistGate ? "waitlist spot" : "dashboard"} automatically once it's charged.`}
+          {s.error ?? `Your bank is still confirming the payment. This page will open your ${opens} automatically once it's charged.`}
         </p>
       )}
 
@@ -133,7 +160,7 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
       </div>
 
       <div className="mx-auto flex w-full max-w-[420px] flex-col items-center gap-2">
-        <PreLaunchNote className="mb-3" />
+        {waits && <PreLaunchNote className="mb-3" />}
         <button
           type="button"
           disabled={!s.isLoaded || busy || settling || paid}
@@ -142,15 +169,17 @@ export function PlansView({ initialPlan, next = "/dashboard" }: { initialPlan?: 
         >
           {(busy || paid) && <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
           {paid
-            ? `Opening your ${waitlistGate ? "waitlist spot" : "dashboard"}…`
+            ? `Opening your ${opens}…`
             : busy
               ? "Waiting for payment…"
-              : waitlistGate
+              : waits
                 ? `Pay ${inr(pricing.price(selected).total)} (1 year) & join the waitlist`
                 : `Pay ${inr(pricing.price(selected).total)} for ${planById(selected).name} (1 year) & start streaming`}
         </button>
         <p className="text-center text-xs text-[#888]">Secure payment by Razorpay.</p>
       </div>
+
+      <Invoices most={3} all="/account#invoices" title="Your invoices" className="flex-wrap items-center justify-center" />
     </div>
   );
 }

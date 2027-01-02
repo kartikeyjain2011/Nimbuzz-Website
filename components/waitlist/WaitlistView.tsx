@@ -61,6 +61,9 @@ function Reserved({ entry, reserved, onUpgraded }: { entry: WaitlistEntry; reser
           Go to your dashboard
         </Link>
       )}
+      <Link href="/account" className="relative text-xs text-[#888] hover:text-white">
+        Your account and invoices
+      </Link>
     </div>
   );
 }

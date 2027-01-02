@@ -2,7 +2,7 @@
 
 import { SignOutButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import { planById, plans, tier } from "@/lib/plans";
+import { plans, tier } from "@/lib/plans";
 import { UsageCard } from "./UsageCard";
 import { useSubscription } from "../useSubscription";
 import { usePathname } from "next/navigation";
@@ -52,7 +52,7 @@ const sections: { title: string; items: NavItem[] }[] = [
     title: "Account",
     items: [
       { label: "Settings", href: "/dashboard/settings", icon: SettingsIcon },
-      { label: "Help & Support", href: "/#faq", icon: HelpIcon },
+      { label: "Help & Support", href: "/contact#help", icon: HelpIcon },
     ],
   },
 ];
@@ -70,12 +70,8 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const name = user?.fullName || user?.username || player.name;
   const email = user?.primaryEmailAddress?.emailAddress ?? player.email;
   const { plan } = useSubscription();
-  const next = plan ? plans[tier(plan) + 1] : planById("performance");
-  const upsell = !plan
-    ? { title: "Choose a plan", text: "100 gaming hours every month. Founding prices for the first 2,000 members.", cta: "See plans →" }
-    : next
-      ? { title: `Upgrade to ${next.name}`, text: `You're on ${planById(plan).name}. ${next.features[0]} and more with ${next.name}.`, cta: "Upgrade →" }
-      : { title: `You're on ${planById(plan).name}`, text: "Top-tier streaming unlocked. Enjoy every game at max quality.", cta: "Manage plan →" };
+  // known a moment after the page; nobody is in here without one
+  const bigger = plan && plans[tier(plan) + 1];
   const isActive = (href: string) => href === pathname || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
 
   return (
@@ -134,23 +130,11 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
 
         <div className={`flex shrink-0 flex-col gap-4 px-4 pb-6 ${collapsed ? "lg:hidden" : ""}`}>
           {plan && <UsageCard />}
-          {plan && next && (
+          {bigger && (
             <Link href="/dashboard/subscription" className="-mt-2 text-center text-[11px] text-[#9a9a9a] transition-colors hover:text-brand">
-              {upsell.title} →
+              Upgrade to {bigger.name} →
             </Link>
           )}
-          <div className={`relative overflow-hidden rounded-3xl bg-[rgba(0,12,29,0.8)] px-6 pt-8 pb-6 outline-2 -outline-offset-2 outline-white/40 ${plan ? "hidden" : ""}`}>
-            <span aria-hidden className="absolute -top-24 -right-36 size-52 animate-[glow-drift_8s_ease-in-out_infinite] rounded-full bg-[linear-gradient(135deg,rgba(22,163,74,0.8)_25%,rgba(17,78,53,0.8)_93%)] blur-[44px]" />
-            <div className="relative flex flex-col gap-2">
-              <Image src={dashArt.controller} alt="" width={60} height={57} className="h-[57px] w-[60px] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-transform duration-500 hover:-rotate-6 hover:scale-110" />
-              <p className="text-base leading-5 font-bold text-white">{upsell.title}</p>
-              <p className="text-[10px] text-white">{upsell.text}</p>
-              <Link href="/dashboard/subscription" className="mt-1 flex h-8 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow transition-transform hover:-translate-y-0.5">
-                {upsell.cta}
-              </Link>
-            </div>
-          </div>
-
           <div className="flex items-center gap-1 rounded-md bg-[#1E1E1E] p-1.5">
             <Link href="/dashboard/profile" onClick={onCloseMobile} className="flex min-w-0 flex-1 items-center gap-2.5 rounded text-left transition-colors hover:bg-[#262626]">
               <span className="relative size-[41px] shrink-0 overflow-hidden rounded-[5px]">

@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { gameHref } from "@/lib/gameDetail";
 import type { GameDetails } from "@/lib/games";
+import { joinHref } from "@/lib/planGate";
+import { useGames } from "./Games";
 import { useRawg } from "./RawgArt";
 import { TrailerVideo } from "./TrailerVideo";
 import { Icon } from "./ui";
@@ -23,6 +24,7 @@ type GamePreviewProps = {
 export function GamePreview({ title, details, anchor, onEnter, onLeave }: GamePreviewProps) {
   const [trailerReady, setTrailerReady] = useState(false);
   const live = useRawg().get(title);
+  const { planFor } = useGames();
   const trailer = details.trailer ?? live?.trailer;
 
   const margin = 16;
@@ -68,7 +70,8 @@ export function GamePreview({ title, details, anchor, onEnter, onLeave }: GamePr
         <div className="flex items-center justify-between gap-3">
           <p className="text-2xl font-medium text-white capitalize">{title}</p>
           <a
-            href={gameHref(title)}
+            // only on the public website: whoever has a plan is in the dashboard and plays there
+            href={joinHref(planFor(title), title)}
             aria-label={`Play ${title}`}
             className="flex size-[34px] shrink-0 items-center justify-center rounded-md bg-brand shadow-glow transition-transform hover:scale-110"
           >

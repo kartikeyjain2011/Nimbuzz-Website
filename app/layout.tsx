@@ -1,12 +1,13 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { ConversionTracking } from "@/components/ConversionTracking";
-import { ControllerNav } from "@/components/controller/ControllerNav";
 import { GamesProvider } from "@/components/Games";
 import { RawgArtProvider } from "@/components/RawgArt";
 import { clerkAppearance } from "@/lib/clerkAppearance";
 import { getCatalog } from "@/lib/gameCatalog.server";
+import { serverTime } from "@/lib/plans";
 import { getArtwork } from "@/lib/rawgArt.server";
+import { ServerTime } from "@/components/ServerTime";
 import { Zones } from "@/components/Zones";
 import { IBM_Plex_Mono, Inter, Inter_Tight, Space_Grotesk } from "next/font/google";
 import { headers } from "next/headers";
@@ -104,12 +105,12 @@ y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
           </Script>
         )}
         <Zones zone={zone} />
+        <ServerTime now={serverTime()} />
         <ClerkProvider appearance={clerkAppearance} nonce={asked.get("x-nonce") ?? undefined}>
           <ConversionTracking />
           <RawgArtProvider made={made} feed={feed} games={library.games}>
             <GamesProvider {...library}>{children}</GamesProvider>
           </RawgArtProvider>
-          <ControllerNav />
         </ClerkProvider>
       </body>
     </html>

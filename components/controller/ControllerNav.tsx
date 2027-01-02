@@ -13,7 +13,7 @@ import { PadButton } from "./PadButton";
 const parts = ["/dashboard", "/dashboard/games", "/dashboard/library", "/dashboard/store", "/dashboard/settings"];
 
 /**
- * The whole website with a controller: a green frame shows where you are, the D-pad or the left stick moves it, and the usual
+ * The dashboard and the player with a controller (only they load this, see DashboardShell and app/play/layout.tsx): a green frame shows where you are, the D-pad or the left stick moves it, and the usual
  * buttons do the usual things. Text fields are only chosen: the keyboard on the screen is for a store's sign-in (StreamScreen). It sleeps as long as no controller is used, and leaves it to the game while one is played.
  */
 export function ControllerNav() {
@@ -72,6 +72,8 @@ export function ControllerNav() {
     (button: number) => {
       const where = topWindow();
       const inWindow = where !== document.body;
+      // in the player these buttons lead nowhere: with a trial there is no dashboard to go to
+      const inDashboard = !inWindow && pathname.startsWith("/dashboard");
       switch (button) {
         case PAD.a: {
           const at = here(where);
@@ -86,14 +88,14 @@ export function ControllerNav() {
           // a question on top of the stream is answered before the stream's own menu closes
           if (inWindow && !where.matches("[data-pad-window]") && closeWindow()) return;
           if (padBack() || closeWindow()) return;
-          if (pathname !== "/dashboard" && pathname !== "/") router.back();
+          if (pathname !== "/dashboard") router.back();
           return;
         case PAD.y:
-          if (!inWindow) router.push("/dashboard/games");
+          if (inDashboard) router.push("/dashboard/games");
           return;
         case PAD.lb:
         case PAD.rb: {
-          if (inWindow || !pathname.startsWith("/dashboard")) return;
+          if (!inDashboard) return;
           const at = parts.findLastIndex((p) => pathname === p || pathname.startsWith(`${p}/`));
           router.push(parts[(at + (button === PAD.rb ? 1 : parts.length - 1)) % parts.length]);
           return;
@@ -112,7 +114,7 @@ export function ControllerNav() {
           return;
         }
         case PAD.guide:
-          if (!inWindow) router.push("/dashboard");
+          if (inDashboard) router.push("/dashboard");
       }
     },
     [go, here, pathname, router],
@@ -234,7 +236,7 @@ export function ControllerNav() {
         <p ref={hints} data-pad-hints className="group pointer-events-none fixed right-3 bottom-3 z-[97] flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-x-4 gap-y-1.5 rounded-full bg-black/80 px-4 py-2 text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-white/20 backdrop-blur-md">
           {hint("a", "Select")}
           {hint("b", "Back")}
-          <span className="hidden items-center gap-4 sm:flex sm:group-data-short:hidden">
+          <span className={`hidden items-center gap-4 ${pathname.startsWith("/dashboard") ? "sm:flex sm:group-data-short:hidden" : ""}`}>
             {hint("y", "Games")}
             <span className="flex items-center gap-1.5">
               <PadButton name="lb" family={family} />

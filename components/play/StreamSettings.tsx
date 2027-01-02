@@ -139,6 +139,8 @@ type StreamSettingsProps = {
   picture: Picture;
   /** The plan has one fixed picture. */
   locked: boolean;
+  /** Where a better plan is: in the dashboard, or for someone with a trial among the plans. */
+  plans: string;
   region: string;
   /** What the player's own screen can show; null while it isn't known. */
   screenHz: number | null;
@@ -146,7 +148,7 @@ type StreamSettingsProps = {
   onClose: () => void;
 };
 
-export function StreamSettings({ picture, locked, region, screenHz, onPick, onClose }: StreamSettingsProps) {
+export function StreamSettings({ picture, locked, plans, region, screenHz, onPick, onClose }: StreamSettingsProps) {
   const rows = useRows(picture, region, screenHz, onPick);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -183,7 +185,7 @@ export function StreamSettings({ picture, locked, region, screenHz, onPick, onCl
         {locked && (
           <p className="relative mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-brand/10 px-3.5 py-2.5 text-xs text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-brand/40">
             With Performance you choose the resolution, frame rate and bitrate yourself.
-            <a href="/dashboard/subscription" target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline">
+            <a href={plans} target="_blank" rel="noreferrer" className="font-bold text-brand hover:underline">
               See Performance
             </a>
           </p>

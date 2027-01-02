@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { seePlansHref } from "@/lib/planGate";
 import { Icon } from "../ui";
 import { useLiveQueue } from "./useLiveQueue";
 
@@ -126,12 +127,12 @@ export function QueueScreen({ title, slug, region = "mumbai", launcher, logo, ba
           <p className="mt-2 text-sm text-[#D0D0D0]">{live.error.message}</p>
           <div className="mt-4 flex gap-2">
             {needsPlan && (
-              <Link href={`/dashboard/subscription?plan=${live.error.requiredPlan ?? "standard"}&game=${encodeURIComponent(title)}`} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+              <Link href={seePlansHref(live.error, title)} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
                 See plans
               </Link>
             )}
             {(live.error.code === "LINK_STORE" || live.error.code === "LIBRARY_PRIVATE") && (
-              <Link href="/dashboard/settings/account#stores" className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
+              <Link href={trial ? "/account#stores" : "/dashboard/settings/account#stores"} className="flex h-8 flex-1 items-center justify-center rounded-md bg-brand text-xs font-bold text-white shadow-glow">
                 Steam settings
               </Link>
             )}

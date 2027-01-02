@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { mayEnter, type GateMeta } from "@/lib/planGate";
+import { homeFor, type GateMeta } from "@/lib/planGate";
 
 /** True once the signed-in user holds a waitlist spot (reserved or approved) — mirrored onto Clerk by the API. */
 export function useWaitlisted() {
@@ -10,10 +10,17 @@ export function useWaitlisted() {
   return status === "reserved" || status === "approved";
 }
 
-/** True once they have a plan and are let in: they get the way to their dashboard instead of an offer. */
-export function useMayEnter() {
+/**
+ * The one button of the public website for this visitor: the way to their dashboard, the plans again when theirs has run out, or
+ * the offer to join. Null while they wait to be let in: there is nothing for them to do.
+ */
+export function useNextStep(): { href: string; label: string } | null {
   const { user } = useUser();
-  return !!user && mayEnter(user.publicMetadata as GateMeta);
+  const waitlisted = useWaitlisted();
+  const home = user ? homeFor(user.publicMetadata as GateMeta) : null;
+  if (home === "/dashboard") return { href: home, label: "Open dashboard" };
+  if (!waitlisted) return { href: "/waitlist", label: "Join the Waitlist" };
+  return home === "/plans" ? { href: home, label: "Choose a plan" } : null;
 }
 
 /** Renders its children only for people who haven't joined the waitlist yet. */

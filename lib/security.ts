@@ -1,10 +1,10 @@
 /**
- * The site has two parts that never share a page. The public website runs the team's analytics. Sign-in, the dashboard and the
- * player run without any code from others: that is where people type passwords, also the ones of their game stores.
+ * The site has two parts that never share a page. The public website runs the team's analytics. Sign-in, the account, the dashboard
+ * and the player run without any code from others: that is where people type passwords, also the ones of their game stores.
  */
 export type Zone = "site" | "app";
 
-const app = /^\/(dashboard|play|sign-in|sign-up)(\/|$)/;
+const app = /^\/(dashboard|play|account|sign-in|sign-up)(\/|$)/;
 export const zoneOf = (pathname: string): Zone => (app.test(pathname) ? "app" : "site");
 
 const API = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";

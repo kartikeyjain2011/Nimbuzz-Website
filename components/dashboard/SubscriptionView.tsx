@@ -2,46 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { dashIcon } from "@/lib/dashboard";
 import { ADMIN_SUBSCRIPTION, planById, plans, tier, type PlanId } from "@/lib/plans";
+import { Invoices } from "../plans/Invoices";
 import { PlanGames } from "../plans/PlanGames";
 import { FoundingBanner, PlanPrice } from "../plans/PlanPrice";
 import { useSubscription } from "../useSubscription";
 import { scenes } from "@/lib/media";
 import { Reveal } from "../Reveal";
 import { Icon } from "../ui";
-import { PreLaunchNote } from "../waitlist/PreLaunchNote";
 
 const fmtDate = (unix?: number) => (unix ? new Date(unix * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : undefined);
-
-type InvoiceRow = { id: string; number: string; total: number; issuedAt: string };
-
-/** "Download invoice" links for the user's GST invoices (the same PDF that was emailed). */
-function Invoices() {
-  const [rows, setRows] = useState<InvoiceRow[]>([]);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/invoices", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((list: InvoiceRow[]) => live && Array.isArray(list) && setRows(list))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-  if (!rows.length) return null;
-  return (
-    <div className="flex flex-col items-end gap-1">
-      {rows.slice(0, 3).map((inv) => (
-        <a key={inv.id} href={`/api/invoices/${inv.id}`} className="flex h-8 items-center gap-2 rounded-md px-3 text-xs font-bold text-white outline outline-1 -outline-offset-1 outline-white/25 transition-colors hover:outline-brand">
-          ⬇ Invoice {inv.number} · ₹{(inv.total / 100).toLocaleString("en-IN")}
-        </a>
-      ))}
-    </div>
-  );
-}
 
 function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
   const [confirming, setConfirming] = useState(false);
@@ -63,7 +35,7 @@ function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
             <p className="text-xs text-[#9AA29C]">{sub === ADMIN_SUBSCRIPTION ? "Admin access: every page and game is open, nothing was bought or charged." : `Valid until ${end ?? "one year from purchase"} · one-time purchase, nothing renews or is charged again.`}</p>
           </div>
         </div>
-        <Invoices />
+        <Invoices most={3} className="flex-col items-end" />
       </div>
     );
   }
@@ -110,13 +82,9 @@ function CurrentPlan({ s }: { s: ReturnType<typeof useSubscription> }) {
   );
 }
 
-export function SubscriptionView({ highlight, reason, next }: { highlight?: PlanId; reason?: string; next?: string }) {
+/** `wanted`: the plan a game needs that they came from, and `reason` says so. */
+export function SubscriptionView({ wanted, reason }: { wanted?: PlanId; reason?: string }) {
   const s = useSubscription();
-  const router = useRouter();
-  const plan = s.plan;
-  useEffect(() => {
-    if (next && plan) router.replace(next);
-  }, [next, plan, router]);
   const currentTier = s.plan ? tier(s.plan) : -1;
 
   return (
@@ -135,8 +103,8 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
           <p className="text-base text-[#D0D0D0]">Two plans, one simple yearly price.</p>
         </Reveal>
 
-        {reason && !s.plan && (
-          <p className="rounded-xl bg-brand/10 px-4 py-3 text-sm text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-brand/40">{reason}</p>
+        {reason && wanted && s.plan && tier(wanted) > currentTier && (
+          <p className="rounded-xl bg-brand/10 px-4 py-3 text-sm text-[#D0D0D0] outline outline-1 -outline-offset-1 outline-brand/40">{reason} Upgrade to play it.</p>
         )}
         <CurrentPlan s={s} />
         {s.error && s.error !== "Payment cancelled" && (
@@ -147,7 +115,6 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
 
         <Reveal step="second">
           <FoundingBanner />
-          {s.isLoaded && !s.plan && <PreLaunchNote className="mx-auto mt-4 max-w-[680px]" />}
         </Reveal>
 
         <Reveal step="third">
@@ -157,7 +124,6 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
                 const t = tier(p.id);
                 const isCurrent = t === currentTier;
                 const isPending = s.subscription?.pendingPlan === p.id;
-                const isSelected = isCurrent || (!s.plan && highlight === p.id);
                 const oneTime = !!s.subscription?.subscriptionId.startsWith("order_");
                 // one-time plans: a lower plan is already covered, so there's no downgrade to schedule
                 const action = !s.plan ? "subscribe" : t > currentTier ? "upgrade" : t < currentTier ? (oneTime ? "current" : "downgrade") : "current";
@@ -179,7 +145,7 @@ export function SubscriptionView({ highlight, reason, next }: { highlight?: Plan
                 const card = (
                   <div
                     className={`group relative flex h-full flex-col gap-[30px] overflow-hidden rounded-t-3xl rounded-b-[30px] bg-card p-6 shadow-card outline outline-1 -outline-offset-1 transition-all duration-500 ease-snap ${
-                      isSelected ? "outline-brand" : "outline-[#262626] hover:outline-white/30"
+                      isCurrent ? "outline-brand" : "outline-[#262626] hover:outline-white/30"
                     }`}
                   >
                     <div className="pointer-events-none absolute -right-24 -bottom-24 size-72 rounded-full bg-brand/30 opacity-40 blur-[80px] transition-opacity duration-500 group-hover:opacity-80" />

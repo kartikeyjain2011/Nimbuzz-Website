@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApi } from "@/lib/api";
+import { seePlansHref } from "@/lib/planGate";
 import { OwnershipStep } from "../dashboard/OwnershipStep";
 import { StreamScreen } from "./StreamScreen";
 import { BuyLink, mainButton, otherButton, StoreAnswer, StoreBar, StoreBusy, StoreFoot, storeShell } from "./StoreWindow";
@@ -62,7 +63,7 @@ function InLine({ game, store, region, onSession, onAgain, leaveWith }: { game: 
     };
     return (
       <StoreAnswer tone={error.code === "NOT_OWNED" ? "no" : "calm"} title={titles[error.code ?? ""] ?? "That didn't work"} body={error.message}>
-        {plan && <Link href={`/dashboard/subscription?plan=${error.requiredPlan ?? "standard"}&game=${encodeURIComponent(game.title)}`} className={mainButton}>See plans</Link>}
+        {plan && <Link href={seePlansHref(error, game.title)} className={mainButton}>See plans</Link>}
         {error.code === "ALREADY_PLAYING" && error.session && <Link href={`/play/${error.session.game.slug}/stream?session=${error.session.id}`} className={mainButton}>Go to {error.session.game.title}</Link>}
         {error.code === "ALREADY_PLAYING" && error.session && <button type="button" disabled={ending} onClick={() => void endOther(error.session!.id)} className={otherButton}>{ending ? "Ending it…" : `End it and open ${game.title}`}</button>}
         {error.code === "NOT_OWNED" && error.storeUrl && <BuyLink title={game.title} store={store.name} url={error.storeUrl} />}

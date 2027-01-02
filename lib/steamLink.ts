@@ -13,7 +13,7 @@ async function steamPage(api: Api) {
   return url;
 }
 
-/** Off to Steam's own sign-in page. We never see the password; Steam sends the player back to /dashboard/settings/steam. */
+/** Off to Steam's own sign-in page. We never see the password; Steam sends the player back to /dashboard/settings/steam (without a plan: on to /account/steam). */
 export async function goToSteam(api: Api) {
   const url = await steamPage(api);
   localStorage.removeItem(SMALL); // this time it is the whole page
@@ -61,11 +61,11 @@ export function smallWindowDone() {
   return true;
 }
 
-/** Where they came from; only ever a page of this site. */
-export function comeBack() {
+/** Where they came from; only ever a page of this site. Not known: `settings`. */
+export function comeBack(settings: string) {
   const to = sessionStorage.getItem(BACK) ?? "";
   sessionStorage.removeItem(BACK);
-  return /^\/(?!\/)[^\\]*$/.test(to) ? to : "/dashboard/settings/account#stores";
+  return /^\/(?!\/)[^\\]*$/.test(to) ? to : settings;
 }
 
 export const finishSteam = (api: Api, search: string) =>

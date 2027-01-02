@@ -13,6 +13,7 @@ import { markOf } from "@/lib/controller/marks";
 import { usePadInHands, type PadOwner } from "@/lib/controller/owner";
 import { useControllerPreferences } from "@/lib/controller/preferences";
 import { keyFor } from "@/lib/stream/keys";
+import { plansHref, upgradeHref } from "@/lib/planGate";
 import { TRIAL } from "@/lib/plans";
 import { brightness, FirstPicture, LOOK } from "@/lib/stream/firstPicture";
 import { mbps, sizeText } from "@/lib/stream/video";
@@ -715,7 +716,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
 
       {keys && <Keyboard title={`Goes straight into the ${launch?.asks && launch.needs[0] ? launch.needs[0] : store.name} window. We don't see or keep it.`} enter="Enter" fields family={inHands} swap={padPrefs.swapFace} onType={typeThere} />}
 
-      {settingsOpen && <StreamSettings picture={picture} region={region} screenHz={screenHz} locked={!!rig.session?.pictureLocked} onPick={rig.setPicture} onClose={closeSettings} />}
+      {settingsOpen && <StreamSettings picture={picture} region={region} screenHz={screenHz} locked={!!rig.session?.pictureLocked} plans={(isTrial ? plansHref : upgradeHref)("performance")} onPick={rig.setPicture} onClose={closeSettings} />}
 
       {playing && !small && !launching && rig.view.offer && (
         <div role="alertdialog" aria-label="Smaller picture" className="absolute bottom-[96px] left-1/2 z-20 flex w-[min(400px,calc(100%-32px))] -translate-x-1/2 animate-[fade-in_300ms_ease-out_both] flex-col gap-3 rounded-md bg-[rgba(0,12,29,0.92)] p-4 outline outline-1 -outline-offset-1 outline-white/25 backdrop-blur-md">

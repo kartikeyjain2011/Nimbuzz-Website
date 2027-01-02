@@ -6,8 +6,8 @@ const trackers = /google|doubleclick|facebook|twitter|clarity|jsdelivr|run\.app|
 
 describe("the two parts of the site", () => {
   it("counts everything where a password is typed as the app part", () => {
-    for (const p of ["/sign-in", "/sign-in/factor-one", "/sign-up", "/dashboard", "/dashboard/games/x", "/play/x", "/play/x/stream"]) expect(zoneOf(p), p).toBe("app");
-    for (const p of ["/", "/plans", "/waitlist", "/games", "/trial", "/contact", "/players", "/dashboards"]) expect(zoneOf(p), p).toBe("site");
+    for (const p of ["/sign-in", "/sign-in/factor-one", "/sign-up", "/dashboard", "/dashboard/games/x", "/play/x", "/play/x/stream", "/account", "/account/steam"]) expect(zoneOf(p), p).toBe("app");
+    for (const p of ["/", "/plans", "/waitlist", "/games", "/trial", "/contact", "/players", "/dashboards", "/accounts"]) expect(zoneOf(p), p).toBe("site");
   });
 
   it("lets nobody else's code into the app part", () => {

@@ -83,13 +83,23 @@ export type Subscription = {
 /** Never playable: not yet charged (created/authenticated) or renewal failed (halted). */
 const unpaid = new Set(["created", "authenticated", "halted", "expired"]);
 
-/** The plan a user can play with right now — only while a paid cycle is running. Mirrors the backend's activePlan. */
+/** How far a visitor's clock is off. A plan ends by our time, and theirs can be hours wrong (components/ServerTime.tsx). */
+let ahead = 0;
+export const setServerTime = (now: number) => void (ahead = now - Date.now());
+export const serverTime = () => Date.now() + ahead;
+
+/**
+ * The plan a user can play with right now — only while a paid cycle is running. Mirrors the backend's activePlan: a one-time plan
+ * stays "active" for ever and simply ends on currentEnd.
+ */
 export const activePlan = (sub?: Subscription | null): PlanId | null => {
   if (!sub || unpaid.has(sub.status)) return null;
-  if (sub.status === "active") return sub.plan;
-  if (sub.currentEnd && sub.currentEnd * 1000 > Date.now()) return sub.plan;
-  return null;
+  if (sub.currentEnd) return sub.currentEnd * 1000 > serverTime() ? sub.plan : null;
+  return sub.status === "active" ? sub.plan : null;
 };
+
+/** They had a plan, and it has run out. */
+export const planEnded = (sub?: Subscription | null) => !!sub?.currentEnd && sub.currentEnd * 1000 <= serverTime();
 
 /** What an admin account without a plan of its own plays with. Never stored or charged. */
 export const ADMIN_SUBSCRIPTION: Subscription = { subscriptionId: "order_admin", plan: "performance", months: 12, status: "active", cancelAtEnd: true };

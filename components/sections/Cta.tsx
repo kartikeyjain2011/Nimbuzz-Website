@@ -32,7 +32,7 @@ export function Cta() {
               <Button variant="ghost" arrow href="/waitlist" className="h-11 px-4 md:h-[50px] md:w-[182px]">Join the Waitlist</Button>
             </HideIfWaitlisted>
           ) : (
-            <Button variant="ghost" arrow href="/dashboard" className="h-11 px-4 md:h-[50px] md:w-[182px]">Start Playing</Button>
+            <Button variant="ghost" arrow href="/plans" className="h-11 px-4 md:h-[50px] md:w-[182px]">Start Playing</Button>
           )}
         </Reveal>
       </div>

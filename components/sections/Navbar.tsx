@@ -4,7 +4,7 @@ import { Show, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { useState } from "react";
 import { NimbusMark } from "../ui";
-import { useMayEnter, useWaitlisted } from "../waitlist/useWaitlisted";
+import { useNextStep } from "../waitlist/useWaitlisted";
 
 const links = [
   { label: "Discover Games", href: "/#discover" },
@@ -19,8 +19,7 @@ const primaryBtn =
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
-  const waitlisted = useWaitlisted();
-  const enters = useMayEnter();
+  const step = useNextStep();
 
   return (
     <header className="fixed inset-x-0 top-4 z-50 px-4 md:top-10">
@@ -49,16 +48,10 @@ export function Navbar() {
           <Show when="signed-in">
             <UserButton />
           </Show>
-          {enters ? (
-            <Link href="/dashboard" className={primaryBtn}>
-              Open dashboard
+          {step && (
+            <Link href={step.href} className={primaryBtn}>
+              {step.label}
             </Link>
-          ) : (
-            !waitlisted && (
-              <Link href="/waitlist" className={primaryBtn}>
-                Join the Waitlist
-              </Link>
-            )
           )}
         </div>
 
@@ -90,10 +83,10 @@ export function Navbar() {
               </a>
             </li>
           ))}
-          {(enters || !waitlisted) && (
+          {step && (
             <li className="pt-2 md:hidden">
-              <Link href={enters ? "/dashboard" : "/waitlist"} onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
-                {enters ? "Open dashboard" : "Join the Waitlist"}
+              <Link href={step.href} onClick={() => setOpen(false)} className="flex h-11 items-center justify-center rounded-md bg-brand font-bold shadow-glow">
+                {step.label}
               </Link>
             </li>
           )}
