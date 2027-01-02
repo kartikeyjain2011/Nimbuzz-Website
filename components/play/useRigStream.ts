@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { apiEnabled, useApi, type LaunchView, type RigSession } from "@/lib/api";
+import { ApiError, apiEnabled, useApi, type LaunchView, type RigSession } from "@/lib/api";
 import type { PictureChoice } from "@/lib/stream/pictureControl";
 import { startState, StreamPlayer } from "@/lib/stream/player";
 import { padOwner } from "@/lib/controller/owner";
@@ -188,6 +188,19 @@ export function useRigStream({ sessionId, videoRef, keepKey, lockMouse, onNotice
     if (next) setSession((s) => s && { ...s, launch: next });
   }, [api, sessionId]);
 
+  /** Loads the store's sign-in again on the machine. Null = it is on its way, otherwise why not (see notReloaded). */
+  const reloadStore = useCallback(
+    () =>
+      api<LaunchView>(`/sessions/${sessionId}/reload-store`, { method: "POST" }).then(
+        (next) => {
+          setSession((s) => s && { ...s, launch: next });
+          return null;
+        },
+        (e: unknown) => String((e instanceof ApiError && e.body.code) || "FAILED"),
+      ),
+    [api, sessionId],
+  );
+
   const setPicture = useCallback((choice: Partial<PictureChoice>) => player.current?.setPicture(choice), []);
   const answerOffer = useCallback((yes: boolean) => player.current?.answerOffer(yes), []);
   const playSound = useCallback(() => void player.current?.playSound(), []);
@@ -205,5 +218,5 @@ export function useRigStream({ sessionId, videoRef, keepKey, lockMouse, onNotice
   const status: RigStatus = !live ? "demo" : finished ? phases[view.phase] : session?.status === "failed" ? "failed" : session?.status === "ended" ? "ended" : up ? phases[view.phase] : "booting";
   const detail = session?.status === "failed" ? (session.failReason ?? "The rig failed to start") : view.message;
 
-  return { live, session, launch, status, detail, view, setPicture, answerOffer, playSound, release, capture, hand, relaunch, end };
+  return { live, session, launch, status, detail, view, setPicture, answerOffer, playSound, release, capture, hand, relaunch, reloadStore, end };
 }

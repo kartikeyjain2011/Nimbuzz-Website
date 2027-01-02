@@ -115,6 +115,8 @@ export type LaunchView = {
   free?: boolean;
   /** where the store sells it */
   storeUrl?: string | null;
+  /** the store's sign-in can be loaded again now, e.g. when it says "Please refresh the page" */
+  canReload?: boolean;
 };
 
 export type RigSession = {

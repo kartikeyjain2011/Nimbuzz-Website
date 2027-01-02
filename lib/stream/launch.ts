@@ -7,6 +7,14 @@ const order: LaunchView["state"][] = ["opening", "sign_in", "starting", "running
 /** The launcher is open and may be asking for a sign-in, but doesn't tell us. */
 export const maySignIn = (l: LaunchView) => l.state === "starting" && l.signInKnown === false;
 
+/** Why the store's sign-in wasn't loaded again, in one sentence. `code` is the API's. */
+export const notReloaded = (code: string, store: string) =>
+  code === "TOO_SOON"
+    ? `${store} was loaded again just now, so please wait a moment.`
+    : code === "NOT_NOW"
+      ? `${store} can't load its sign-in again at this point.`
+      : "That didn't work, please try it again.";
+
 /** The launching screen's three steps: the store said yes, it starts the game, the game loads. */
 export const launchLabels = ["Ownership confirmed", "Starting the game", "Loading the game"] as const;
 export type LaunchStage = { at: 1 | 2; title: string; body: string; failed?: boolean };

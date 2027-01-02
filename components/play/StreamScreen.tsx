@@ -16,6 +16,7 @@ import { keyFor } from "@/lib/stream/keys";
 import { plansHref, upgradeHref } from "@/lib/planGate";
 import { TRIAL } from "@/lib/plans";
 import { brightness, FirstPicture, LOOK } from "@/lib/stream/firstPicture";
+import { notReloaded } from "@/lib/stream/launch";
 import { mbps, sizeText } from "@/lib/stream/video";
 import { useRigStream, type RigStatus } from "./useRigStream";
 import { EndSession } from "./EndSession";
@@ -173,6 +174,8 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   const inHands = usePadInHands();
   const padPrefs = useControllerPreferences();
   const [whole, setWhole] = useState(false);
+  /** The store's sign-in is loaded again: `asked` until the API answers, `coming` until the store shows it. */
+  const [reload, setReload] = useState<"asked" | "coming" | null>(null);
 
   const showToast = useCallback((message: string) => setToast(message), []);
   useEffect(() => {
@@ -267,6 +270,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   }, [end, onAgain, router, exitHref]);
   const signingIn = launch?.state === "sign_in" || (launch?.state === "starting" && launch.signInKnown === false);
   const shows = playing && !!launch && launch.state !== "queued" && launch.state !== "opening";
+  if (reload === "coming" && shows) setReload(null);
   // the window keeps its size through sign-in, check and answer; only a question of the store needs all of the screen
   const view = whole || launch?.asks ? wholeScreen : signInView(store.id);
   const checking = small && shows && !yes && !signingIn && !launch.asks && launch.state !== "failed";
@@ -324,7 +328,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
   // Epic opens without a cursor in its field: what is typed then goes nowhere. So the first click is done for them
   const start = firstField(store.id);
   useEffect(() => {
-    if (!keys || !signingIn || !start || touched.current) return;
+    if (!keys || !signingIn || !start || reload || touched.current) return;
     const timer = setTimeout(() => {
       touched.current = true;
       hand.point(start.x, start.y);
@@ -332,7 +336,22 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       hand.press(false);
     }, 200);
     return () => clearTimeout(timer);
-  }, [keys, signingIn, start, hand]);
+  }, [keys, signingIn, start, reload, hand]);
+  /** "Please refresh the page", says the store, and there is no browser around it to do that with. */
+  const reloadStore = async () => {
+    if (reload === "asked") return;
+    setReload("asked");
+    const no = await rig.reloadStore();
+    if (no) {
+      setReload(null);
+      return showToast(notReloaded(no, store.name));
+    }
+    // as at the start: the cursor is in no field, and for a controller the keyboard comes by itself
+    touched.current = false;
+    setOffered(false);
+    setPadMenuIn(null); // from the bar's buttons back into the store
+    setReload("coming");
+  };
   const padHand = useMemo(
     () => ({
       ...hand,
@@ -423,7 +442,7 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
       {!(over && small) && <Image src={fallbackFrame} alt="" fill priority sizes="100vw" className={small ? "object-cover opacity-20 blur-xl" : "object-cover"} />}
       {/* the same picture all the way: first through the store's small window, then as the whole page */}
       <div className={small ? (keys ? storeShellUp : storeShell) : "absolute inset-0"}>
-        {small && <StoreBar launcher={launch?.asks && yes && launch.needs[0] ? { ...store, name: `${store.name} → ${launch.needs[0]}` } : store} whole={whole} onWhole={shows && !over_ ? () => setWhole((w) => !w) : undefined} keys={keys} onKeys={typesHere ? () => setTyping(!keys) : undefined} onClose={leave} />}
+        {small && <StoreBar launcher={launch?.asks && yes && launch.needs[0] ? { ...store, name: `${store.name} → ${launch.needs[0]}` } : store} whole={whole} onWhole={shows && !over_ ? () => setWhole((w) => !w) : undefined} keys={keys} onKeys={typesHere ? () => setTyping(!keys) : undefined} reloading={reload === "asked"} onReload={!over_ && (launch?.canReload || reload === "asked") ? () => void reloadStore() : undefined} onClose={leave} />}
         <div className={small ? `relative mx-auto max-w-full overflow-hidden bg-black transition-[width] duration-500 ${over_ ? "hidden" : ""}` : "absolute inset-0"} style={small ? frameStyle(view) : undefined}>
           <video
             ref={videoRef}
@@ -444,9 +463,9 @@ export function StreamScreen({ title, logo, fallbackFrame, exitHref, sessionId, 
                 <p className="text-base">You own {title}</p>
                 <p className="mt-1 text-xs text-[#9BA6B5]">Your session is opening…</p>
               </StoreNote>
-            ) : !shows || !launch ? (
+            ) : reload || !shows || !launch ? (
               <StoreNote>
-                <p>{rig.status === "reconnecting" ? "Reconnecting…" : `Opening ${store.name}`}</p>
+                <p>{rig.status === "reconnecting" ? "Reconnecting…" : `Opening ${store.name}${reload ? " again" : ""}`}</p>
                 <p className="mt-1 text-xs text-[#9BA6B5]">Just a moment…</p>
               </StoreNote>
             ) : launch.state === "failed" ? (

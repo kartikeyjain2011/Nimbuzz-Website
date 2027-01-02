@@ -45,13 +45,21 @@ export const otherButton = "flex h-9 items-center justify-center rounded-md px-4
 const Spinner = ({ className = "size-8" }: { className?: string }) => <span aria-hidden className={`shrink-0 animate-spin rounded-full border-2 border-brand border-t-transparent ${className}`} />;
 
 /** Top of the window: whose window it is, and the way out. */
-export function StoreBar({ launcher, whole, onWhole, keys, onKeys, onClose }: { launcher: { id: string; name: string }; whole?: boolean; onWhole?: () => void; /** the keyboard on the screen is open */ keys?: boolean; onKeys?: () => void; onClose: () => void }) {
+export function StoreBar({ launcher, whole, onWhole, keys, onKeys, reloading = false, onReload, onClose }: { launcher: { id: string; name: string }; whole?: boolean; onWhole?: () => void; /** the keyboard on the screen is open */ keys?: boolean; onKeys?: () => void; /** asked for, and not answered yet */ reloading?: boolean; onReload?: () => void; onClose: () => void }) {
   return (
     <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-white/10 bg-white/[0.04] pr-2 pl-4">
       <LauncherMark id={launcher.id} className="size-[18px] text-white" />
       <h2 id="store-window" className="min-w-0 flex-1 truncate text-[13px] font-medium">
         {launcher.name}
       </h2>
+      {onReload && (
+        // not `disabled`: that would take it away from under a controller while it waits for the answer
+        <button type="button" onClick={() => !reloading && onReload()} aria-disabled={reloading} title="Load the sign-in again" aria-label="Load the sign-in again" className="flex size-7 items-center justify-center rounded text-[#9BA6B5] hover:bg-white/10 hover:text-white aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent">
+          <svg viewBox="0 0 16 16" className={`size-3.5 ${reloading ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M13.6 8a5.6 5.6 0 1 1-1.7-4M13.8 1.8v3h-3" />
+          </svg>
+        </button>
+      )}
       {onKeys && (
         <button type="button" onClick={onKeys} aria-pressed={keys} title={keys ? "Hide the keyboard" : "Keyboard on the screen"} aria-label={keys ? "Hide the keyboard" : "Keyboard on the screen"} className={`flex size-7 items-center justify-center rounded hover:bg-white/10 hover:text-white ${keys ? "text-brand" : "text-[#9BA6B5]"}`}>
           <svg viewBox="0 0 18 16" className="h-4 w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
